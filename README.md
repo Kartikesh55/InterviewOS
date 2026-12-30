@@ -307,6 +307,20 @@ POST /api/interviews/{interviewId}/complete
 The report aggregates persisted questions and answers; it makes no additional
 LLM call. Only `IN_PROGRESS` interviews can be completed.
 
+### Performance analytics
+
+Open [Analytics](http://localhost:5173/analytics) or use
+`GET /api/interviews/analytics?difficulty=INTERMEDIATE`. Omit the filter for
+all difficulties. The dashboard uses the latest ten completed interviews by
+creation time with at least one completed, scored answer. It includes test
+sessions in the local database. Each answer has equal weight in the headline
+average. Each chart bar represents one interview, oldest first.
+
+Practice suggestions use the lowest average competency. Up to five missed
+concepts are ranked by distinct interview count, matching wording after
+normalizing case and whitespace. Links open the latest relevant report.
+No model requests are made.
+
 ## PowerShell API walkthrough
 
 With the backend on port 8000 and the configured AI provider/PostgreSQL ready:

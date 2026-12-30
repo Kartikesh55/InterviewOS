@@ -5,7 +5,10 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db_session
+from app.models.interview import Difficulty
+from app.services.analytics import performance_summary
 from app.schemas.interview import (
+    PerformanceSummary,
     CreateInterviewRequest,
     InterviewDetailsResponse,
     InterviewResponse,
@@ -30,6 +33,11 @@ def list_interviews(
 @router.post("", response_model=InterviewResponse, status_code=status.HTTP_201_CREATED)
 def create_interview(request: CreateInterviewRequest, session: DbSession):
     return interview_service.create_interview(session, request)
+
+
+@router.get("/analytics", response_model=PerformanceSummary)
+def analytics(session: DbSession, difficulty: Difficulty | None = None):
+    return performance_summary(session, difficulty)
 
 
 @router.get("/{interview_id}", response_model=InterviewDetailsResponse)

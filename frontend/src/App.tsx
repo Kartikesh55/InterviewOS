@@ -1,3 +1,4 @@
+import { AnalyticsPage } from './pages/AnalyticsPage'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
 import { DashboardPage } from './pages/DashboardPage'
@@ -33,16 +34,7 @@ export default function App() {
               />
             }
           />
-          <Route
-            path="analytics"
-            element={
-              <PlaceholderPage
-                title="Evaluation Analytics"
-                subtitle="Aggregate rubric scores, candidate skill distribution, and LLM evaluator consistency metrics."
-                milestone="Phase 4 - Analytics & Insights"
-              />
-            }
-          />
+          <Route path="analytics" element={<AnalyticsPage />} />
           <Route
             path="settings"
             element={

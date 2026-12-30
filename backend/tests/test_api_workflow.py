@@ -597,3 +597,33 @@ def test_interview_history(client, monkeypatch):
     assert all(page["total"] == 2 for page in pages)
     assert {page["items"][0]["hasQuestions"] for page in pages} == {True, False}
     assert client.get("/api/interviews?limit=101").status_code == 400
+
+
+def test_analytics_counts_scored_sessions_and_repeated_gaps(client, monkeypatch):
+    from app.services import answer_service
+
+    url = "/api/interviews/analytics"
+    assert client.get(url).json()["average"] is None
+    for index in range(2):
+        interview, questions, _ = generate_for_interview(client, monkeypatch, 1)
+        base = f"/api/interviews/{interview['id']}"
+        client.post(f"{base}/start")
+        graph = MockGraph(result=completed_evaluation(("COVERED", "MISSING")))
+        monkeypatch.setattr(answer_service, "evaluation_graph", graph)
+        result = client.post(
+            f"{base}/questions/{questions[0]['id']}/answers",
+            json={"candidateAnswer": "Concept 1 is supported."},
+        )
+        assert result.status_code == 201
+        assert len(client.get(url).json()["sessions"]) == index
+        assert client.post(f"{base}/complete").status_code == 200
+    summary = client.get(url + "?difficulty=INTERMEDIATE").json()
+    assert len(summary["sessions"]) == 2
+    assert summary["average"] == result.json()["overallScore"]
+    assert summary["technicalAccuracy"] == 8
+    assert summary["topics"] == [{
+        "concept": "Trade-off 1", "sessions": 2,
+        "interviewId": summary["sessions"][0]["id"],
+    }]
+    assert client.get(url + "?difficulty=ADVANCED").json()["sessions"] == []
+    assert len(graph.calls) == 1

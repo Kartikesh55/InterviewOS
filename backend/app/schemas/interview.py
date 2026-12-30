@@ -55,3 +55,28 @@ class InterviewPage(ApiSchema):
     total: int
     completed: int
     in_progress: int
+
+
+class SessionScore(ApiSchema):
+    id: UUID
+    target_role: str
+    difficulty: Difficulty
+    created_at: datetime
+    score: float
+    answers: int
+
+
+class PracticeTopic(ApiSchema):
+    concept: str
+    sessions: int
+    interview_id: UUID
+
+
+class PerformanceSummary(ApiSchema):
+    sessions: list[SessionScore]
+    average: float | None
+    technical_accuracy: float | None
+    completeness: float | None
+    clarity: float | None
+    depth: float | None
+    topics: list[PracticeTopic]
