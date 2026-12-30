@@ -6,6 +6,17 @@ from app.models.interview import QuestionSource
 from app.schemas.common import ApiSchema
 
 
+class InterviewContext(ApiSchema):
+    resume_text: str = Field(min_length=1, max_length=8000)
+
+    @field_validator("resume_text")
+    @classmethod
+    def require_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Provide resume text or omit the request body")
+        return value.strip()
+
+
 class QuestionGenerationRequest(ApiSchema):
     target_role: str = Field(min_length=1)
     difficulty: str = Field(min_length=1)

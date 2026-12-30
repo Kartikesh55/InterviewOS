@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 def generate_questions(
     session: Session,
     interview_id: UUID,
+    resume_text: str | None = None,
 ) -> list[InterviewQuestionResponse]:
     with session.begin():
         interview = interview_repository.get_interview(
@@ -63,6 +64,7 @@ def generate_questions(
                 "difficulty": difficulty,
                 "number_of_questions": question_limit,
                 "questions": [],
+                **({"resume_text": resume_text} if resume_text else {}),
             }
         )
         generated = [

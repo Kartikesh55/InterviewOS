@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db_session
-from app.schemas.question import InterviewQuestionResponse
+from app.schemas.question import InterviewContext, InterviewQuestionResponse
 from app.services import question_service
 
 
@@ -14,8 +14,12 @@ DbSession = Annotated[Session, Depends(get_db_session)]
 
 
 @router.post("/questions", response_model=list[InterviewQuestionResponse])
-def generate_interview_questions(interview_id: UUID, session: DbSession):
-    return question_service.generate_questions(session, interview_id)
+def generate_interview_questions(
+    interview_id: UUID, session: DbSession, context: InterviewContext | None = None,
+):
+    return question_service.generate_questions(
+        session, interview_id, resume_text=context.resume_text if context else None,
+    )
 
 
 @router.get("/current-question", response_model=InterviewQuestionResponse)

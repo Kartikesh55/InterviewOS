@@ -307,6 +307,23 @@ POST /api/interviews/{interviewId}/complete
 The report aggregates persisted questions and answers; it makes no additional
 LLM call. Only `IN_PROGRESS` interviews can be completed.
 
+### Résumé-based interviews
+
+On New Interview, paste a project excerpt or choose a text-based PDF or TXT
+(up to 5 MiB, at most 10 PDF pages). Scanned images require manual transcription.
+Review and edit the extracted text, remove private details and approve sending
+up to 8,000 characters to the configured model. Gemini processes it externally.
+Only the approved text is sent as optional JSON `{"resumeText":"..."}` on
+`POST /api/interviews/{id}/questions`. The original file stays in the browser.
+InterviewOS does not store the excerpt in the database. Saved questions and
+criteria may contain project details. Retry generation on the same page to
+retain the excerpt. History-based generation has no résumé context.
+
+If evaluation fails, use Retry evaluation in the room. The bodyless
+`POST /api/interviews/{id}/questions/{questionId}/answers/retry` endpoint
+reuses the saved answer and only accepts a failed current question in an
+active interview. Retrying makes new provider requests.
+
 ### Performance analytics
 
 Open [Analytics](http://localhost:5173/analytics) or use

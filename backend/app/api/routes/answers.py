@@ -36,3 +36,11 @@ def submit_answer(
 @router.get("/{interview_id}/report", response_model=InterviewReportResponse)
 def get_interview_report(interview_id: UUID, session: DbSession):
     return answer_service.get_interview_report(session, interview_id)
+
+
+@router.post(
+    "/{interview_id}/questions/{question_id}/answers/retry",
+    response_model=InterviewAnswerResponse,
+)
+def retry_evaluation(interview_id: UUID, question_id: UUID, session: DbSession):
+    return answer_service.submit_answer(session, interview_id, question_id, None)

@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -7,6 +7,7 @@ from app.schemas.question import GeneratedQuestion
 
 
 class QuestionState(TypedDict):
+    resume_text: NotRequired[str]
     target_role: str
     difficulty: str
     number_of_questions: int
@@ -19,6 +20,7 @@ def generate_question_node(state: QuestionState) -> dict[str, list[GeneratedQues
             target_role=state["target_role"],
             difficulty=state["difficulty"],
             number_of_questions=state["number_of_questions"],
+            resume_text=state.get("resume_text"),
         )
     }
 

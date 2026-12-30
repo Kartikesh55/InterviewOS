@@ -1,3 +1,4 @@
+import { ResumeInput } from '../components/ResumeInput'
 import React, { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -87,6 +88,10 @@ const DEFAULT_QUESTIONS = 5
 export const NewInterviewPage: React.FC = () => {
   const navigate = useNavigate()
 
+  const [resume, setResume] = useState('')
+  const [reading, setReading] = useState(false)
+  const [approved, setApproved] = useState(false)
+  const blocked = reading || resume.length > 8000 || (!!resume.trim() && !approved)
   // Form state
   const [targetRole, setTargetRole] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty>('INTERMEDIATE')
@@ -120,7 +125,7 @@ export const NewInterviewPage: React.FC = () => {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (isSubmitting || submissionInProgress.current) return
+    if (blocked || isSubmitting || submissionInProgress.current) return
     if (!validate()) return
 
     submissionInProgress.current = true
@@ -142,7 +147,7 @@ export const NewInterviewPage: React.FC = () => {
 
       // ── Step B: Generate questions (idempotent — safe to retry) ──────────────
       setStep('generating')
-      const questions = await generateInterviewQuestions(interviewId)
+      const questions = await generateInterviewQuestions(interviewId, resume.trim())
       if (questions.length === 0) {
         throw new Error('No questions were returned. Retry question generation.')
       }
@@ -248,7 +253,9 @@ export const NewInterviewPage: React.FC = () => {
           </p>
         </div>
 
-        {/* ── Difficulty ──────────────────────────────────────────────────────── */}
+        <ResumeInput text={resume} reading={reading} disabled={isSubmitting}
+          approved={approved} onApprove={setApproved} onReading={setReading}
+          onChange={value => { setResume(value); setApproved(false) }} />
         <div className="p-6 rounded-xl bg-zinc-900/60 border border-zinc-800/80 space-y-3">
           <fieldset>
             <legend className="mb-3 text-sm font-semibold text-zinc-200">Difficulty Level</legend>
@@ -393,7 +400,7 @@ export const NewInterviewPage: React.FC = () => {
         {/* ── Submit Button ───────────────────────────────────────────────────── */}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || blocked}
           className="
             w-full flex items-center justify-center gap-2.5
             px-6 py-3.5 rounded-xl

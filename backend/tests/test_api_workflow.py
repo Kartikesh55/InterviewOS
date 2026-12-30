@@ -341,6 +341,14 @@ def test_failed_evaluation_keeps_answer_and_marks_failed(
         assert saved.candidate_answer == "Candidate answer."
         assert saved.evaluation_status == EvaluationStatus.FAILED
 
+    url = f"/api/interviews/{interview_id}/questions/{question_id}/answers/retry"
+    graph = MockGraph(result=completed_evaluation(("MISSING", "MISSING")))
+    monkeypatch.setattr(answer_service, "evaluation_graph", graph)
+    retried = client.post(url)
+    assert retried.json()["evaluationStatus"] == "COMPLETED"
+    assert retried.json()["id"] == response.json()["id"]
+    assert client.post(url).status_code == 409
+
 
 def test_completed_evaluation_is_persisted_and_follow_up_replaces_next_question(
     client,
@@ -627,3 +635,20 @@ def test_analytics_counts_scored_sessions_and_repeated_gaps(client, monkeypatch)
     }]
     assert client.get(url + "?difficulty=ADVANCED").json()["sessions"] == []
     assert len(graph.calls) == 1
+
+
+def test_optional_resume_context(client, monkeypatch):
+    from app.services import question_service
+
+    interview = create_interview(client, 1)
+    url = f"/api/interviews/{interview['id']}/questions"
+    graph = MockGraph(result=generated_questions(1))
+    monkeypatch.setattr(question_service, "question_graph", graph)
+    for invalid in ("  ", "x" * 8001):
+        assert client.post(url, json={"resumeText": invalid}).status_code == 400
+    result = client.post(url, json={"resumeText": " Built a Redis cache "})
+    assert result.status_code == 200
+    assert graph.calls[0]["resume_text"] == "Built a Redis cache"
+    assert client.post(url).json() == result.json()
+    assert len(graph.calls) == 1
+    assert "Redis" not in client.get(url.removesuffix("/questions")).text

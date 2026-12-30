@@ -103,8 +103,7 @@ workflow itself invokes the graphs internally. Swagger UI is available at
 
 ## Reliability and limitations
 
-AI failures leave durable answers marked `FAILED`. There is not yet a retry
-endpoint. Quote validation proves only that evidence is a normalized verbatim
+AI failures leave durable answers marked `FAILED`. Retrying a failed current answer reuses its stored text and ID. Quote validation proves only that evidence is a normalized verbatim
 substring; whether it supports a concept remains LLM judgment. Follow-up
 criteria are checked for structure and nonemptiness, while their semantic
 relevance to the suggested question cannot be proven deterministically.

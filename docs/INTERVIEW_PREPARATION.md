@@ -84,7 +84,7 @@ and evaluation data without a new model call.
 
 - Semantic correctness, quote relevance, and follow-up relevance are not
   deterministically provable.
-- Failed evaluations are durable but have no retry endpoint.
+- Failed evaluations can retry the saved answer while its question is current.
 - There is no authentication or authorization yet.
 - The project has no automatic model-provider fallback; selecting Gemini or
   Ollama is explicit configuration.

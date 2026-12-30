@@ -89,11 +89,12 @@ export async function createInterview(
  * No request body; role/difficulty/count are read from the interview record.
  */
 export async function generateInterviewQuestions(
-  interviewId: string
+  interviewId: string,
+  resumeText?: string
 ): Promise<InterviewQuestionResponse[]> {
   const response = await apiClient.post<InterviewQuestionResponse[]>(
     `/api/interviews/${interviewId}/questions`,
-    undefined,
+    resumeText ? { resumeText } : undefined,
     { timeout: QUESTION_GENERATION_TIMEOUT_MS }
   )
   return response.data
@@ -183,5 +184,14 @@ export async function listInterviews(offset: number, limit: number) {
   const response = await apiClient.get<InterviewPage>('/api/interviews', {
     params: { offset, limit },
   })
+  return response.data
+}
+
+export async function retryEvaluation(interviewId: string, questionId: string) {
+  const response = await apiClient.post<InterviewAnswerResponse>(
+    `/api/interviews/${interviewId}/questions/${questionId}/answers/retry`,
+    undefined,
+    { timeout: ANSWER_EVALUATION_TIMEOUT_MS }
+  )
   return response.data
 }

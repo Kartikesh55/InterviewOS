@@ -61,9 +61,10 @@ def submit_answer(
     session: Session,
     interview_id: UUID,
     question_id: UUID,
-    candidate_answer: str,
+    candidate_answer: str | None,
 ) -> InterviewAnswerResponse:
-    if not candidate_answer.strip():
+    """None retries a saved failed answer without accepting replacement text."""
+    if candidate_answer is not None and not candidate_answer.strip():
         raise ValueError("candidateAnswer must not be blank")
 
     with session.begin():
@@ -90,7 +91,12 @@ def submit_answer(
             raise LifecycleConflict(
                 "Answers can only be submitted for the current question"
             )
-        if answer_repository.get_answer_for_question(session, question_id) is not None:
+        answer = answer_repository.get_answer_for_question(session, question_id, for_update=True)
+        if candidate_answer is None:
+            if answer is None or answer.evaluation_status != EvaluationStatus.FAILED:
+                raise LifecycleConflict("Only failed evaluations can be retried")
+            answer.evaluation_status = EvaluationStatus.PENDING
+        elif answer is not None:
             raise LifecycleConflict(
                 "An answer has already been submitted for this question"
             )
@@ -98,12 +104,13 @@ def submit_answer(
         if not criteria:
             raise LifecycleConflict("The current question has no evaluation criteria")
 
-        answer = InterviewAnswer(
-            candidate_answer=candidate_answer,
-            question=question,
-            evaluation_status=EvaluationStatus.PENDING,
-        )
-        session.add(answer)
+        if answer is None:
+            answer = InterviewAnswer(
+                candidate_answer=candidate_answer,
+                question=question,
+                evaluation_status=EvaluationStatus.PENDING,
+            )
+            session.add(answer)
         session.flush()
         pending = PendingSubmission(
             answer_id=answer.id,

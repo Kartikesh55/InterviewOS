@@ -21,6 +21,7 @@ import {
   getInterview,
   getInterviewReport,
   startInterview,
+  retryEvaluation,
   submitAnswer,
 } from '../services/interviewApi'
 import type {
@@ -139,6 +140,19 @@ export function InterviewRoomPage() {
     }
     void Promise.resolve().then(() => loadRoom())
   }, [interviewId, loadRoom])
+
+  async function retrySavedAnswer() {
+    if (!interviewId || !question || action !== 'idle') return
+    setAction('submitting')
+    setError(null)
+    try {
+      setAnswer(await retryEvaluation(interviewId, question.id))
+    } catch (err) {
+      setError(extractApiError(err))
+    } finally {
+      setAction('idle')
+    }
+  }
 
   async function handleSubmitAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -427,6 +441,12 @@ export function InterviewRoomPage() {
         </div>
       )}
 
+      {answer?.evaluationStatus === 'FAILED' && (
+        <button disabled={isBusy} onClick={retrySavedAnswer} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white disabled:opacity-60">
+          {isBusy ? 'Evaluating saved answer...' : 'Retry evaluation'}
+        </button>
+      )}
+
       {answer?.evaluationStatus === 'COMPLETED' && (
         <div className="flex flex-col justify-end gap-3 sm:flex-row">
           {hasNextQuestion ? (
@@ -473,9 +493,7 @@ function EvaluationResult({ answer }: { answer: InterviewAnswerResponse }) {
           Evaluation could not be completed
         </div>
         <p className="text-sm leading-relaxed text-zinc-400">
-          Your answer was saved, but automated evaluation was unsuccessful. The backend does not
-          currently provide an evaluation retry endpoint, so this answer cannot be resubmitted and
-          the interview will not advance.
+          Your answer was saved, but automated evaluation was unsuccessful. Retry to evaluate the same answer.
         </p>
         <SavedAnswer answer={answer} />
       </div>
@@ -491,7 +509,7 @@ function EvaluationResult({ answer }: { answer: InterviewAnswerResponse }) {
         </div>
         <p className="text-sm leading-relaxed text-zinc-400">
           Your answer is saved and is awaiting evaluation. It cannot be resubmitted, and you cannot
-          advance yet. There is no evaluation retry endpoint available from the interview room.
+          advance yet. Refresh to check its status.
         </p>
         <SavedAnswer answer={answer} />
       </div>
