@@ -5,12 +5,64 @@
   --font-mono: "JetBrains Mono", monospace;
 }
 
+
 :root {
   color-scheme: dark;
+  --color-zinc-950: #0d1019;
+  --color-zinc-900: #171b28;
+  --color-zinc-800: #2b3245;
+  --color-zinc-700: #414960;
+  --color-zinc-400: #b1b8cc;
+  --color-zinc-500: #9da7be;
+  --color-zinc-600: #8f98af;
+  --color-indigo-600: #5650da;
+  --color-indigo-500: #635ce3;
+  --color-indigo-400: #a39fff;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-zinc-950: #f5f7fc;
+  --color-zinc-900: #fff;
+  --color-zinc-800: #dfe4ef;
+  --color-zinc-700: #b2bdd5;
+  --color-zinc-600: #697590;
+  --color-zinc-500: #606d87;
+  --color-zinc-400: #526079;
+  --color-zinc-300: #394663;
+  --color-zinc-200: #24314c;
+  --color-zinc-100: #151e36;
+  --color-indigo-950: #eceaff;
+  --color-indigo-100: #373483;
+  --color-indigo-200: #4642aa;
+  --color-indigo-300: #473fc2;
+  --color-indigo-400: #5146cb;
+  --color-violet-300: #7132ae;
+  --color-violet-400: #7132ae;
+  --color-emerald-300: #00684a;
+  --color-emerald-400: #007052;
+  --color-rose-300: #ab1d47;
+  --color-rose-400: #b61d46;
+  --color-amber-200: #794006;
+  --color-amber-300: #844005;
+  --color-amber-400: #904805;
+}
+body {font-family:var(--font-sans); background:var(--color-zinc-950);color:var(--color-zinc-100)}
+button:not(:disabled), select {cursor:pointer}
+:focus-visible {outline: 2px solid var(--color-indigo-400);outline-offset:3px}
+main :is(.bg-zinc-900\/60,.bg-zinc-900\/50) {
+  background-color:var(--color-zinc-900);box-shadow:0 3px 9px #18285804;
+}
+.workspace-link {
+  display:flex;align-items:center;gap:12px;padding:13px 14px;
+  border-radius:11px;font-size:14px;font-weight:600;color:var(--color-zinc-400);
+}
+.workspace-link:hover {background:var(--color-zinc-950)}
+.workspace-link[aria-current] {color:var(--color-indigo-300);background:color-mix(in srgb,var(--color-indigo-500) 12%,transparent)}
+@media(max-width:767px){
+  .workspace-link {flex-direction:column;gap:4px;padding:8px 6px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after {animation:none!important;transition:none!important}
 }
 
-body {
-  font-family: var(--font-sans);
-  background-color: #09090b; /* zinc-950 */
-  color: #f4f4f5; /* zinc-100 */
-}
+@media(max-width:369px){.workspace-link{font-size:10px;padding-inline:3px}}

@@ -89,7 +89,7 @@ function Results({ difficulty }: { difficulty: string }) {
         <section className={panel + ' bg-gradient-to-br from-indigo-950/40 to-transparent'}>
           <h2 className="font-semibold text-zinc-200">Average answer score</h2>
           <div className="my-3 flex items-baseline gap-2">
-            <strong className="text-4xl tracking-tight text-white">{data.average?.toFixed(2)}</strong> / 10
+            <strong className="text-4xl tracking-tight text-zinc-100">{data.average?.toFixed(2)}</strong> / 10
           </div>
           <p>{count} scored {count === 1 ? 'answer' : 'answers'} across {sessions.length} {sessions.length === 1 ? 'interview' : 'interviews'}</p>
           <div className="mt-5 flex h-32 items-end gap-2 border-b border-zinc-700 bg-[linear-gradient(to_top,transparent_49%,#ffffff0d_50%,transparent_51%)]">
