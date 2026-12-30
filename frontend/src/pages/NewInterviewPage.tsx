@@ -194,8 +194,7 @@ export const NewInterviewPage: React.FC = () => {
         </h1>
         <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
           Define the role and parameters. InterviewOS will generate a tailored question set
-          with weighted evaluation criteria using the local{' '}
-          <span className="font-mono text-indigo-400">Ollama model</span>.
+          with evaluation criteria using the configured AI provider.
         </p>
       </div>
 
@@ -421,8 +420,7 @@ export const NewInterviewPage: React.FC = () => {
         </button>
 
         <p className="text-center text-[11px] text-zinc-600">
-          Questions are generated locally via Ollama and persisted in PostgreSQL.
-          No data is sent to external services.
+          Gemini sends interview details and answers to Google for processing. Ollama runs locally when configured on this computer. Results are saved in PostgreSQL.
         </p>
       </form>
     </div>

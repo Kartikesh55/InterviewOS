@@ -605,7 +605,7 @@ def test_gemini_provider_uses_explicit_secret_model_and_timeout(monkeypatch):
         lambda: Settings(
             llm_provider="gemini",
             gemini_api_key="test-key-never-logged",
-            gemini_model="gemini-2.5-flash",
+            gemini_model="gemini-3.5-flash-lite",
             gemini_timeout_seconds=90,
         ),
     )
@@ -617,7 +617,7 @@ def test_gemini_provider_uses_explicit_secret_model_and_timeout(monkeypatch):
 
     assert model is not None
     assert captured == {
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.5-flash-lite",
         "api_key": "test-key-never-logged",
         "temperature": 0,
         "timeout": 90,
@@ -758,7 +758,7 @@ def test_provider_failure_logs_original_sanitized_diagnostic_once(
         lambda: Settings(
             llm_provider="gemini",
             gemini_api_key="sk-test-secret",
-            gemini_model="gemini-2.5-flash",
+            gemini_model="gemini-3.5-flash-lite",
         ),
     )
 
@@ -825,7 +825,7 @@ def test_gemini_wrapped_provider_errors_use_cause_status_and_log_cause_type(
     cause = ClientError(status, {"error": {"message": provider_message}})
     wrapper_class = getattr(chat_models, wrapper_type)
     wrapped_error = wrapper_class(
-        f"Error calling model 'gemini-2.5-flash' ({status}): {provider_message}"
+        f"Error calling model 'gemini-3.5-flash-lite' ({status}): {provider_message}"
     )
     wrapped_error.__cause__ = cause
     monkeypatch.setattr(
@@ -834,7 +834,7 @@ def test_gemini_wrapped_provider_errors_use_cause_status_and_log_cause_type(
         lambda: Settings(
             llm_provider="gemini",
             gemini_api_key="sk-test-secret",
-            gemini_model="gemini-2.5-flash",
+            gemini_model="gemini-3.5-flash-lite",
         ),
     )
 
@@ -870,7 +870,7 @@ def test_gemini_wrapped_transient_rate_limit_retries_within_bound(monkeypatch):
         {"error": {"message": "Too many requests. Try again shortly."}},
     )
     wrapped_error = GoogleRateLimitError(
-        "Error calling model 'gemini-2.5-flash' (429): Too many requests. Try again."
+        "Error calling model 'gemini-3.5-flash-lite' (429): Too many requests. Try again."
     )
     wrapped_error.__cause__ = cause
 
@@ -898,7 +898,7 @@ def test_default_and_environment_ollama_timeout_are_bounded(monkeypatch):
     monkeypatch.delenv("OLLAMA_TIMEOUT_SECONDS", raising=False)
     defaults = Settings(_env_file=None)
     assert defaults.llm_provider == "gemini"
-    assert defaults.gemini_model == "gemini-2.5-flash"
+    assert defaults.gemini_model == "gemini-3.5-flash-lite"
     assert defaults.gemini_api_key is None
     assert defaults.ollama_model == "gpt-oss:20b"
     assert defaults.ollama_timeout_seconds == 600

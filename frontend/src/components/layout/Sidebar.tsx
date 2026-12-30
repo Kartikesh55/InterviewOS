@@ -120,10 +120,6 @@ export const Sidebar: React.FC = () => {
               {loading ? 'Checking...' : health?.status === 'UP' ? 'Online (8000)' : 'Offline'}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-zinc-400">Model:</span>
-            <span className="font-mono text-indigo-400">Ollama local</span>
-          </div>
         </div>
       </div>
     </aside>

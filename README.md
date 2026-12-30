@@ -97,7 +97,7 @@ Configure these values in `backend/.env` for Gemini:
 ```dotenv
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=your-google-ai-studio-api-key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_TIMEOUT_SECONDS=600
 ```
 
@@ -160,7 +160,7 @@ over `.env` values. For a one-session PowerShell override that does not edit
 ```powershell
 $env:LLM_PROVIDER = 'gemini'
 $env:GEMINI_API_KEY = 'your-google-ai-studio-api-key'
-$env:GEMINI_MODEL = 'gemini-2.5-flash'
+$env:GEMINI_MODEL = 'gemini-3.5-flash-lite'
 $env:GEMINI_TIMEOUT_SECONDS = '600'
 .\backend\scripts\start-dev.ps1 -StopExisting
 ```

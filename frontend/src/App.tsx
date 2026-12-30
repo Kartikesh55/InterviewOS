@@ -48,7 +48,7 @@ export default function App() {
             element={
               <PlaceholderPage
                 title="Platform Settings"
-                subtitle="Configure Ollama model bindings, FastAPI endpoints, prompt instructions, and database parameters."
+                subtitle="Configure AI providers, FastAPI endpoints, prompt instructions, and database parameters."
                 milestone="Phase 5 - Configuration"
               />
             }
