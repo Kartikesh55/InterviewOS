@@ -1409,3 +1409,44 @@ def test_question_generation_rejects_malformed_and_wrong_count_output(monkeypatc
     )
     with pytest.raises(question_service.QuestionGenerationError, match="unexpected"):
         question_service.generate_questions("Engineer", "INTERMEDIATE", 2)
+
+
+def test_resume_schedule_rejects_wrong_stacks_and_unbalanced_questions(monkeypatch):
+    from app.ai.services.project_plan import extract_projects, matches_schedule
+    from app.schemas.question import GeneratedQuestion
+
+    resume = """Selected Projects
+Atlas   Quote system
+React, PostgreSQL
+Built quotes.
+Beacon - Support
+Python, SQLite
+Handled tickets.
+Comet
+Tech stack: React, FastAPI
+Built a scheduler."""
+    projects = extract_projects(resume)
+    assert [p.name for p in projects] == ["Atlas", "Beacon", "Comet"]
+    assert extract_projects("Built a backend using Python and SQLite") == []
+    questions = [
+        GeneratedQuestion(question_text=f"How does {p.name} use {tech}?",
+                          evaluation_criteria=["Explain tradeoffs"])
+        for p, tech in zip(projects, ["Postgres", "SQLite", "React"])
+    ]
+    assert matches_schedule(questions * 2, projects, 6)
+    assert matches_schedule(questions + questions[:1], projects, 4)
+    assert not matches_schedule(questions[::-1], projects, 3)
+    assert not matches_schedule(questions[:1] * 3, projects, 3)
+    bad = questions[1].model_copy(update={"evaluation_criteria": ["PostgreSQL indexes"]})
+    wrong = [questions[0], bad, questions[2]]
+    assert not matches_schedule(wrong, projects, 3)
+    bad.question_text = "How would Beacon migrate from SQLite to PostgreSQL?"
+    bad.evaluation_criteria = ["Indexes"]
+    assert not matches_schedule(wrong, projects, 3)
+    responses = iter([wrong, questions, wrong, wrong])
+    monkeypatch.setattr(question_service, "get_chat_model", lambda: MockChatModel(None))
+    monkeypatch.setattr(question_service, "invoke_with_retry",
+                        lambda *args: {"questions": next(responses)})
+    assert question_service.generate_questions("Engineer", "INTERMEDIATE", 3, resume) == questions
+    with pytest.raises(question_service.QuestionGenerationError, match="project order"):
+        question_service.generate_questions("Engineer", "INTERMEDIATE", 3, resume)

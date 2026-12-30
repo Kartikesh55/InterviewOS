@@ -324,6 +324,16 @@ If evaluation fails, use Retry evaluation in the room. The bodyless
 reuses the saved answer and only accepts a failed current question in an
 active interview. Retrying makes new provider requests.
 
+For balanced initial questions, use a Projects or Selected Projects heading,
+then a project name on its own line, a comma-separated stack on the next line
+(e.g. "Tech stack: Python, SQLite"), and project details. Repeat per project.
+Recognized projects rotate in document order. If there are fewer slots than
+projects, the first projects receive the available slots. Question generation
+checks names and common technology aliases in questions and criteria, tries
+one correction if needed, and rejects a second mismatch. Unknown tools are
+not exhaustively checked. Free-form excerpts without detected projects use
+general résumé prompting. Adaptive follow-ups can replace later slots.
+
 ### Performance analytics
 
 Open [Analytics](http://localhost:5173/analytics) or use
