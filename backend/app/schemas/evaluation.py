@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CriterionAssessment(BaseModel):
@@ -10,15 +10,20 @@ class CriterionAssessment(BaseModel):
 
 
 class CriterionAssessmentDraft(CriterionAssessment):
-    rationale: str = Field(min_length=1)
+    model_config = ConfigDict(extra="forbid")
+
+    evidence: str
+    rationale: str = ""
 
 
 class AnswerEvaluationDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     technicalAccuracy: float = Field(ge=0, le=10)
     clarity: float = Field(ge=0, le=10)
     depth: float = Field(ge=0, le=10)
     criterionAssessments: list[CriterionAssessmentDraft]
-    feedback: str
+    feedback: str = ""
     suggestedFollowUp: str | None = None
     suggestedFollowUpCriteria: list[str] = Field(default_factory=list)
 

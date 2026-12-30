@@ -31,6 +31,16 @@ from app.schemas.common import ErrorResponse
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+logger.info(
+    "AI runtime configured (provider=%s model=%s timeout_seconds=%s)",
+    settings.llm_provider,
+    settings.gemini_model
+    if settings.llm_provider == "gemini"
+    else settings.ollama_model,
+    settings.gemini_timeout_seconds
+    if settings.llm_provider == "gemini"
+    else settings.ollama_timeout_seconds,
+)
 
 app = FastAPI(
     title="InterviewOS API",

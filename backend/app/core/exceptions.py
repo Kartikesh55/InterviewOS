@@ -18,5 +18,13 @@ class QuestionGenerationFailed(InterviewOSException):
     status_code = 502
 
 
+class QuestionGenerationTimedOut(InterviewOSException):
+    status_code = 504
+
+
+class QuestionGenerationRateLimited(InterviewOSException):
+    status_code = 429
+
+
 class InvalidEvaluation(InterviewOSException):
     status_code = 502

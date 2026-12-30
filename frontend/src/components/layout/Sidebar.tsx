@@ -122,7 +122,7 @@ export const Sidebar: React.FC = () => {
           </div>
           <div className="flex justify-between">
             <span className="text-zinc-400">Model:</span>
-            <span className="font-mono text-indigo-400">qwen2.5:3b</span>
+            <span className="font-mono text-indigo-400">Ollama local</span>
           </div>
         </div>
       </div>

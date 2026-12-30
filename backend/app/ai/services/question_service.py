@@ -1,10 +1,29 @@
 import logging
 
-from app.ai.llm import get_chat_model
+from app.ai.llm import (
+    LLMProviderError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+    get_chat_model,
+    invoke_with_retry,
+)
+from app.core.config import get_settings
 from app.schemas.question import GeneratedQuestion, QuestionGenerationResponse
 
 
 logger = logging.getLogger(__name__)
+
+
+class QuestionGenerationError(RuntimeError):
+    pass
+
+
+class QuestionGenerationTimeout(QuestionGenerationError):
+    pass
+
+
+class QuestionGenerationRateLimit(QuestionGenerationError):
+    pass
 
 
 def generate_questions(
@@ -34,20 +53,39 @@ and useful for evaluating a candidate answer. Return only the structured output.
             method="json_schema",
         )
         response = QuestionGenerationResponse.model_validate(
-            structured_llm.invoke(prompt)
+            invoke_with_retry(structured_llm, prompt)
         )
-    except Exception as error:
-        logger.exception("Question generation failed")
-        raise QuestionGenerationError(
-            "AI model returned invalid generated questions"
+    except LLMTimeoutError as error:
+        settings = get_settings()
+        logger.error(
+            "Question generation timed out (provider=%s model=%s)",
+            settings.llm_provider,
+            settings.gemini_model
+            if settings.llm_provider == "gemini"
+            else settings.ollama_model,
+        )
+        raise QuestionGenerationTimeout(
+            "Question generation timed out while waiting for the AI provider"
         ) from error
+    except LLMRateLimitError as error:
+        raise QuestionGenerationRateLimit(str(error)) from error
+    except Exception as error:
+        if not isinstance(error, LLMProviderError):
+            settings = get_settings()
+            logger.error(
+                "Question generation failed (provider=%s error_type=%s)",
+                settings.llm_provider,
+                type(error).__name__,
+            )
+        message = (
+            str(error)
+            if isinstance(error, LLMProviderError)
+            else "AI provider failed to generate valid questions"
+        )
+        raise QuestionGenerationError(message) from error
 
     if len(response.questions) != number_of_questions:
         raise QuestionGenerationError(
             "AI model returned an unexpected number of questions"
         )
     return response.questions
-
-
-class QuestionGenerationError(RuntimeError):
-    pass

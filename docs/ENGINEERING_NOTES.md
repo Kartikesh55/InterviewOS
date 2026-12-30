@@ -14,11 +14,13 @@ API contracts while retaining structured model output and workflow isolation.
 
 ## Transaction boundaries and durable answers
 
-No SQL transaction remains open while Ollama is generating or evaluating:
+No SQL transaction remains open while the configured AI provider is generating
+or evaluating:
 
 1. Lock and validate interview/question; persist the answer as `PENDING`;
    commit.
-2. Invoke the local LangGraph evaluation.
+2. Invoke the LangGraph evaluation using the configured Gemini or Ollama
+   provider.
 3. In a new transaction, persist evaluation fields or mark the answer `FAILED`.
 
 This makes the answer durable if the model times out or returns malformed
@@ -73,15 +75,22 @@ tables predated the migration.
 
 ## Configuration and runtime
 
-`DATABASE_URL`, Ollama base URL/model/timeout, legacy timezone, and CORS origins
-are read from environment settings. `.env.example` files contain placeholders
-only. PostgreSQL Compose reuses the existing named Docker volume; do not run
-two PostgreSQL servers against the same volume at once. Inside Docker, Ollama
-is reached through `host.docker.internal`.
+`LLM_PROVIDER`, Gemini API key/model/timeout, Ollama base URL/model/timeout,
+database URL, legacy timezone, and CORS origins are read from environment
+settings. Gemini is the default and requires `GEMINI_API_KEY`; setting
+`LLM_PROVIDER=ollama` explicitly selects the local alternative. Provider
+errors are retried at most three times only for transient network/server errors
+and transient rate limits. Authentication failures and quota exhaustion are
+not retried, and the application never silently falls back between providers.
+`.env.example` files contain placeholders only. PostgreSQL Compose reuses the
+existing named Docker volume; do not run two PostgreSQL servers against the
+same volume at once. Inside Docker, Ollama is reached through
+`host.docker.internal`.
 
 ## Testing approach
 
 Automated tests use an isolated in-memory SQLite database and mocked structured
-LLM responses. They verify API contracts, transactions, persistence,
-validation, lifecycle conflicts, scoring safeguards, failure durability, and
-follow-up replacement without needing Ollama or external network access.
+LLM responses. They verify provider selection, retry/error classification, API
+contracts, transactions, persistence, validation, lifecycle conflicts, scoring
+safeguards, failure durability, and follow-up replacement without requiring
+Gemini credentials or live Ollama.

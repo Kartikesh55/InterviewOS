@@ -5,8 +5,9 @@
 InterviewOS is a modular Python monolith plus a separately deployed React
 frontend. One FastAPI process owns the public API, interview business rules,
 database transactions, and LangGraph orchestration. PostgreSQL is the source of
-truth. Ollama runs the local model process; the backend does not make an
-inter-service HTTP request for AI workflows.
+truth. Gemini is the default external provider; Ollama runs locally when
+selected explicitly through `LLM_PROVIDER`. The backend calls provider clients
+directly rather than introducing a separate internal AI microservice.
 
 ## Modules
 
@@ -22,7 +23,7 @@ backend/app/
   ai/
     graphs/         LangGraph question and evaluation graphs
     services/       LLM prompting, structured output validation, score logic
-    llm.py          Environment-configured Ollama model factory
+    llm.py          Environment-configured Gemini/Ollama model factory
 backend/alembic/    Versioned PostgreSQL schema migrations
 ```
 
@@ -41,9 +42,9 @@ business decisions. AI graph nodes call the Python AI services directly.
    sets status to `IN_PROGRESS`, and sets current order to 1.
 4. Answer submission locks and validates the interview/current question,
    persists a unique answer with `PENDING` status, and commits.
-5. LangGraph/Ollama evaluation executes with no database transaction open. The
-   request is built from the stored question, answer, role, difficulty, and
-   ordered criteria.
+5. LangGraph evaluation through the configured Gemini or Ollama provider
+   executes with no database transaction open. The request is built from the
+   stored question, answer, role, difficulty, and ordered criteria.
 6. On success, the backend validates quotes against the answer, recalculates
    completeness and weighted overall score, derives consistent strengths,
    missing concepts, and feedback, then persists evaluations.

@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db_session
@@ -9,12 +9,22 @@ from app.schemas.interview import (
     CreateInterviewRequest,
     InterviewDetailsResponse,
     InterviewResponse,
+    InterviewPage,
 )
 from app.services import interview_service
 
 
 router = APIRouter(prefix="/api/interviews", tags=["interviews"])
 DbSession = Annotated[Session, Depends(get_db_session)]
+
+
+@router.get("", response_model=InterviewPage)
+def list_interviews(
+    session: DbSession,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
+):
+    return interview_service.list_interviews(session, offset, limit)
 
 
 @router.post("", response_model=InterviewResponse, status_code=status.HTTP_201_CREATED)

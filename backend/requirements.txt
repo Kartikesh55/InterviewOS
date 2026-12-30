@@ -8,5 +8,6 @@ alembic>=1.14,<2
 langgraph>=0.2
 langchain>=0.3
 langchain-ollama>=0.3
+langchain-google-genai>=4.4.3,<5
 httpx>=0.28
 pytest>=8.3

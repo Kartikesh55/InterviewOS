@@ -4,10 +4,16 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.ai.graphs.question_graph import question_graph
-from app.ai.services.question_service import QuestionGenerationError
+from app.ai.services.question_service import (
+    QuestionGenerationError,
+    QuestionGenerationRateLimit,
+    QuestionGenerationTimeout,
+)
 from app.core.exceptions import (
     LifecycleConflict,
     QuestionGenerationFailed,
+    QuestionGenerationRateLimited,
+    QuestionGenerationTimedOut,
     ResourceNotFound,
 )
 from app.models.interview import (
@@ -63,12 +69,42 @@ def generate_questions(
             item if isinstance(item, GeneratedQuestion) else GeneratedQuestion.model_validate(item)
             for item in result["questions"]
         ]
+    except QuestionGenerationTimeout as error:
+        logger.warning(
+            "Question generation timed out for interview %s",
+            interview_id,
+        )
+        raise QuestionGenerationTimedOut(
+            "Question generation timed out while waiting for the AI provider. "
+            "Please retry generation."
+        ) from error
+    except QuestionGenerationRateLimit as error:
+        logger.warning(
+            "Question generation rate-limited for interview %s",
+            interview_id,
+        )
+        raise QuestionGenerationRateLimited(str(error)) from error
     except (QuestionGenerationError, KeyError, TypeError, ValueError) as error:
-        logger.exception("Question generation failed for interview %s", interview_id)
-        raise QuestionGenerationFailed(str(error)) from error
+        logger.error(
+            "Question generation failed for interview %s (error_type=%s)",
+            interview_id,
+            type(error).__name__,
+        )
+        message = (
+            str(error)
+            if isinstance(error, QuestionGenerationError)
+            else "Question generation failed. Please retry generation."
+        )
+        raise QuestionGenerationFailed(message) from error
     except Exception as error:
-        logger.exception("Question generation failed for interview %s", interview_id)
-        raise QuestionGenerationFailed("Question generation failed") from error
+        logger.error(
+            "Question generation failed for interview %s (error_type=%s)",
+            interview_id,
+            type(error).__name__,
+        )
+        raise QuestionGenerationFailed(
+            "Question generation failed. Please retry generation."
+        ) from error
 
     if len(generated) != question_limit:
         raise QuestionGenerationFailed(

@@ -5,8 +5,8 @@
 InterviewOS is a modular Python monolith. FastAPI exposes the API, SQLAlchemy
 repositories access PostgreSQL, services own lifecycle and persistence rules,
 and LangGraph orchestrates question generation and answer evaluation inside
-the same process. The React frontend is separate; Ollama provides a local
-Qwen2.5 model.
+the same process. The React frontend is separate. Gemini is the default model
+provider, with Ollama available as an explicitly selected local alternative.
 
 ## Key design decisions
 
@@ -86,6 +86,7 @@ and evaluation data without a new model call.
   deterministically provable.
 - Failed evaluations are durable but have no retry endpoint.
 - There is no authentication or authorization yet.
-- The project uses a local model and has no model-provider fallback.
+- The project has no automatic model-provider fallback; selecting Gemini or
+  Ollama is explicit configuration.
 - SQLite tests do not exercise PostgreSQL row-lock behavior; PostgreSQL
   integration/runtime checks are separate.

@@ -22,16 +22,7 @@ export default function App() {
             path="interviews/:interviewId/report"
             element={<InterviewReportPage />}
           />
-          <Route
-            path="interviews"
-            element={
-              <PlaceholderPage
-                title="Interview Management"
-                subtitle="Live interview sessions, candidate flows, and dynamic evaluation histories."
-                milestone="Phase 2 - Live Interview Experience"
-              />
-            }
-          />
+          <Route path="interviews" element={<DashboardPage history />} />
           <Route
             path="questions"
             element={

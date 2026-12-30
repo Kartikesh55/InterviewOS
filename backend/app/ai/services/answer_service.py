@@ -1,8 +1,11 @@
+import json
 import logging
 import re
-from typing import TypeAlias
+import unicodedata
+from typing import Any, TypeAlias
 
-from app.ai.llm import get_chat_model
+from app.ai.llm import get_chat_model, invoke_with_retry
+from app.core.config import get_settings
 from app.schemas.evaluation import (
     AnswerEvaluationDraft,
     AnswerEvaluationResponse,
@@ -15,8 +18,55 @@ logger = logging.getLogger(__name__)
 Assessment: TypeAlias = CriterionAssessment | CriterionAssessmentDraft
 
 
+def _parse_evaluation_output(result: Any) -> AnswerEvaluationDraft:
+    if not (
+        isinstance(result, dict)
+        and "parsed" in result
+        and "raw" in result
+    ):
+        return AnswerEvaluationDraft.model_validate(result)
+
+    if result["parsed"] is not None:
+        return AnswerEvaluationDraft.model_validate(result["parsed"])
+
+    raw_content = getattr(result["raw"], "content", None)
+    if not isinstance(raw_content, str):
+        raise ValueError("LLM returned an unparseable structured evaluation")
+    payload = json.loads(raw_content)
+    assessments = payload.get("criterionAssessments")
+    if isinstance(assessments, list):
+        for item in assessments:
+            if isinstance(item, dict):
+                item.setdefault("evidence", "")
+    return AnswerEvaluationDraft.model_validate(payload)
+
+
 def normalize_criterion(criterion: str) -> str:
     return " ".join(criterion.split()).casefold()
+
+
+def _requires_code_example(criterion: str) -> bool:
+    normalized = normalize_criterion(criterion)
+    return "example" in normalized and any(
+        term in normalized
+        for term in ("code", "function", "callback", "promise", "pattern")
+    )
+
+
+def _contains_code_example(evidence: str) -> bool:
+    code_patterns = (
+        r"```[\s\S]+?```",
+        r"`[^`\r\n]*(?:\(|=>|=|;)[^`\r\n]*`",
+        r"\b(?:const|let|var)\s+[$\w]+\s*=",
+        r"\bfunction\s+[$\w]+\s*\([^)]*\)\s*\{[\s\S]*?\}",
+        r"\b(?:async\s+)?[$\w]+\s*=>",
+        r"\bdef\s+[$\w]+\s*\([^)]*\)\s*:[ \t]*(?:\S|(?:\r?\n[ \t]+\S))",
+        r"\bclass\s+[$\w]+\s*[:{]",
+        r"\b(?:public|private|static)\s+[\w<>\[\]]+\s+[\w$]+\s*"
+        r"\([^)]*\)\s*(?:\{|=>)",
+        r"\b[A-Za-z_$][\w$]*\s*\([^()\r\n]*\)\s*(?:;|\{)",
+    )
+    return any(re.search(pattern, evidence) for pattern in code_patterns)
 
 
 def validate_input_criteria(evaluation_criteria: list[str]) -> None:
@@ -30,18 +80,85 @@ def validate_input_criteria(evaluation_criteria: list[str]) -> None:
 
 
 def find_verbatim_evidence(candidate_answer: str, evidence: str) -> str | None:
-    words = evidence.split()
-    if not words:
+    def tokens(text: str) -> list[tuple[str, int, int]]:
+        result: list[tuple[str, int, int]] = []
+        token_start: int | None = None
+        token_chars: list[str] = []
+
+        for index, character in enumerate(text):
+            category = unicodedata.category(character)[0]
+            if category in {"L", "N"} or (category == "M" and token_chars):
+                if token_start is None:
+                    token_start = index
+                token_chars.append(character)
+                continue
+
+            if token_chars:
+                normalized = unicodedata.normalize(
+                    "NFKC",
+                    "".join(token_chars).casefold(),
+                )
+                result.append((normalized, token_start, index))
+                token_start = None
+                token_chars = []
+
+            significant_punctuation = (
+                category == "S"
+                or character in {"_", "*", "/", "%", "&"}
+                or (
+                    character == "!"
+                    and index + 1 < len(text)
+                    and text[index + 1] == "="
+                )
+                or (
+                    character in {".", ",", ":"}
+                    and index > 0
+                    and index + 1 < len(text)
+                    and text[index - 1].isdigit()
+                    and text[index + 1].isdigit()
+                )
+                or (
+                    character == "-"
+                    and (
+                        (index > 0 and text[index - 1].isdigit())
+                        or (index + 1 < len(text) and text[index + 1].isdigit())
+                    )
+                )
+            )
+            if significant_punctuation:
+                normalized = unicodedata.normalize("NFKC", character.casefold())
+                result.append((normalized, index, index + 1))
+
+        if token_chars:
+            normalized = unicodedata.normalize(
+                "NFKC",
+                "".join(token_chars).casefold(),
+            )
+            result.append((normalized, token_start, len(text)))
+        return result
+
+    evidence_tokens = [token for token, _, _ in tokens(evidence)]
+    answer_tokens = tokens(candidate_answer)
+    if not evidence_tokens:
         return None
-    pattern = r"\s+".join(re.escape(word) for word in words)
-    match = re.search(pattern, candidate_answer, flags=re.IGNORECASE)
-    return match.group(0) if match else None
+
+    token_count = len(evidence_tokens)
+    for start in range(len(answer_tokens) - token_count + 1):
+        if [
+            token for token, _, _ in answer_tokens[start : start + token_count]
+        ] == evidence_tokens:
+            return candidate_answer[
+                answer_tokens[start][1] : answer_tokens[start + token_count - 1][2]
+            ]
+    return None
 
 
 def validate_criterion_assessments(
     assessments: list[Assessment],
     evaluation_criteria: list[str],
     candidate_answer: str,
+    *,
+    first_criterion_index: int = 1,
 ) -> list[CriterionAssessment]:
     """Validate quote existence; semantic support remains an LLM judgment."""
     validate_input_criteria(evaluation_criteria)
@@ -53,7 +170,10 @@ def validate_criterion_assessments(
             by_criterion.setdefault(normalized, []).append(assessment)
 
     validated = []
-    for index, criterion in enumerate(evaluation_criteria, start=1):
+    for index, criterion in enumerate(
+        evaluation_criteria,
+        start=first_criterion_index,
+    ):
         matches = by_criterion.get(normalize_criterion(criterion), [])
         matched_exactly_once = len(matches) == 1
         raw_status = matches[0].status if matched_exactly_once else None
@@ -73,6 +193,12 @@ def validate_criterion_assessments(
         elif not evidence_valid:
             final = CriterionAssessment(criterion=criterion, status="MISSING")
             reason = "evidence_not_found_in_candidate_answer"
+        elif (
+            _requires_code_example(criterion)
+            and not _contains_code_example(evidence or "")
+        ):
+            final = CriterionAssessment(criterion=criterion, status="MISSING")
+            reason = "required_code_example_not_present"
         else:
             final = CriterionAssessment(
                 criterion=criterion,
@@ -148,9 +274,12 @@ def sanitize_follow_up(
 
 
 def safe_fallback(error: Exception) -> AnswerEvaluationResponse:
+    settings = get_settings()
     logger.error(
-        "Answer evaluation failed; returning an explicit safe fallback",
-        exc_info=(type(error), error, error.__traceback__),
+        "Answer evaluation failed; returning an explicit safe fallback "
+        "(provider=%s error_type=%s)",
+        settings.llm_provider,
+        type(error).__name__,
     )
     return AnswerEvaluationResponse(
         evaluationStatus="FAILED",
@@ -173,38 +302,54 @@ def evaluate_answer(
     if not candidate_answer.strip():
         raise ValueError("Candidate answer must not be blank")
 
-    prompt = f"""
+    evaluation: AnswerEvaluationDraft | None = None
+    assessments: list[CriterionAssessment] = []
+    received_assessments = 0
+
+    for index, criterion in enumerate(evaluation_criteria, start=1):
+        prompt = f"""
 You are an experienced and fair technical interviewer.
 
 Evaluate the candidate's technical accuracy, clarity, and depth on a 0-10 scale.
-For each supplied evaluation criterion, return exactly one assessment with:
-- criterion: the original criterion, unchanged
-- status: COVERED, PARTIALLY_COVERED, or MISSING
-- evidence: a direct quote copied from the candidate's answer for positive
-  assessments; use an empty string when the criterion is MISSING
-- rationale: a concise explanation of why the answer demonstrates, partially
-  addresses, or does not meaningfully address the criterion
-
-Separately, return suggestedFollowUpCriteria: specific, non-empty criteria for
-evaluating the suggested follow-up question; return an empty list if no
-follow-up is given.
+Assess the one supplied criterion independently. Use only the candidate's
+answer and copy the supplied criterion label exactly.
 
 Use these status definitions:
-- COVERED: the candidate demonstrates the concept with a sufficiently correct
-  explanation.
-- PARTIALLY_COVERED: the candidate mentions or explains only part of the
-  concept, or gives an incomplete explanation.
-- MISSING: the candidate does not meaningfully address the concept.
+- COVERED: all essential parts of the criterion are adequately and accurately
+  demonstrated. Do not require extra detail not requested by the criterion.
+- PARTIALLY_COVERED: relevant substance is present, but an essential part of
+  the criterion is missing or incorrect.
+- MISSING: the candidate does not meaningfully address the criterion.
 
-Do not treat keyword mentions or verbatim phrases alone as proof of coverage.
-The rationale must explain the actual substance of the answer, not merely
-repeat the evidence quote. Do not return strengths, completeness, overall
-scores, missing concepts, or criteria that were not supplied. Provide
-actionable feedback and, if useful, a technical follow-up question. Any
-suggested follow-up and its criteria must be directly related: each criterion
-must describe an assessable part of the suggested follow-up question. Do not
-provide criteria for the original question as follow-up criteria. Judge only
-the supplied evaluation criteria for the candidate's current answer.
+Conceptual criteria can be satisfied by a correct explanation without code. A
+clear, accurate stated contrast satisfies a comparison criterion. For criteria
+asking when each of two approaches is appropriate, a valid use condition for
+both is sufficient, even if stated generally; it is PARTIALLY_COVERED only if
+one condition is absent or incorrect. A pattern's stated purpose or use is
+itself a scenario; do not demand a separate named application or more specific
+story when the answer already says when it is appropriate.
+
+For criteria that ask for an example of a function or explicitly require a
+code example, mark COVERED only when executable code is actually present in
+the candidate's answer. A prose definition, a mention of an API or technology,
+or an example invented from general knowledge is not code. Never infer that
+the candidate gave an example that is absent from the answer.
+
+Return exactly one assessment with:
+- criterion: the original criterion label, unchanged
+- status: COVERED, PARTIALLY_COVERED, or MISSING
+- evidence: REQUIRED for COVERED and PARTIALLY_COVERED; one contiguous excerpt
+  copied directly from the candidate's answer, preserving its wording. Use an
+  empty string only for MISSING. Never paraphrase or invent evidence.
+
+Do not treat keywords or verbatim phrases alone as proof. Do not combine
+separate parts of the answer or use knowledge not stated in it. Do not return
+strengths, completeness, overall scores, missing concepts, or criteria that
+were not supplied. Provide actionable feedback and, if useful, a technical
+follow-up question. Any suggested follow-up and its criteria must be directly
+related: each criterion must describe an assessable part of the suggested
+follow-up question. Do not provide criteria for the original question as
+follow-up criteria.
 
 Target role: {target_role}
 Difficulty: {difficulty}
@@ -216,28 +361,72 @@ CANDIDATE ANSWER:
 {candidate_answer}
 
 SUPPLIED EVALUATION CRITERIA:
-{chr(10).join(f"- {criterion}" for criterion in evaluation_criteria)}
+ - {criterion}
 
 Return only the structured response matching the required schema.
 """
-    try:
-        structured_llm = get_chat_model().with_structured_output(
-            AnswerEvaluationDraft,
-            method="json_schema",
-        )
-        evaluation = AnswerEvaluationDraft.model_validate(
-            structured_llm.invoke(prompt)
-        )
-        if not evaluation.criterionAssessments:
-            raise ValueError("LLM returned no criterion assessments")
-    except Exception as error:
-        return safe_fallback(error)
+        try:
+            structured_llm = get_chat_model().with_structured_output(
+                AnswerEvaluationDraft,
+                method="json_schema",
+                include_raw=True,
+            )
+            current_evaluation = _parse_evaluation_output(
+                invoke_with_retry(structured_llm, prompt)
+            )
+        except Exception as error:
+            settings = get_settings()
+            logger.error(
+                "Criterion evaluation failed (provider=%s index=%d error_type=%s)",
+                settings.llm_provider,
+                index,
+                type(error).__name__,
+            )
+            return safe_fallback(error)
 
-    assessments = validate_criterion_assessments(
-        evaluation.criterionAssessments,
-        evaluation_criteria,
-        candidate_answer,
-    )
+        if evaluation is None:
+            evaluation = current_evaluation
+
+        if len(current_evaluation.criterionAssessments) != 1:
+            logger.debug(
+                "Criterion validation diagnostic: index=%d "
+                "matched_exactly_once=False raw_status=UNAVAILABLE "
+                "evidence_valid=False final_status=MISSING "
+                "reason=assessment_count_not_one",
+                index,
+            )
+            return safe_fallback(
+                ValueError("LLM returned an unexpected number of criterion assessments")
+            )
+
+        received_assessments += 1
+        model_assessment = current_evaluation.criterionAssessments[0]
+        criterion_label_matched = (
+            normalize_criterion(model_assessment.criterion)
+            == normalize_criterion(criterion)
+        )
+        if not criterion_label_matched:
+            logger.debug(
+                "Criterion label diagnostic: index=%d exact_match=False "
+                "using_single_criterion_request=True",
+                index,
+            )
+        assessments.extend(
+            validate_criterion_assessments(
+                [
+                    model_assessment.model_copy(
+                        update={"criterion": criterion}
+                    )
+                ],
+                [criterion],
+                candidate_answer,
+                first_criterion_index=index,
+            )
+        )
+
+    if evaluation is None or not received_assessments:
+        return safe_fallback(ValueError("LLM returned no criterion assessments"))
+
     completeness = calculate_completeness(assessments)
     overall_score = round(
         evaluation.technicalAccuracy * 0.40

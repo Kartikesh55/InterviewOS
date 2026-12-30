@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Briefcase,
@@ -13,7 +13,12 @@ import {
   Rocket,
   ArrowRight,
 } from 'lucide-react'
-import { createInterview, generateInterviewQuestions, extractApiError } from '../services/interviewApi'
+import {
+  createInterview,
+  generateInterviewQuestions,
+  extractApiError,
+  isClientRequestTimeout,
+} from '../services/interviewApi'
 import type { Difficulty } from '../types'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -95,6 +100,7 @@ export const NewInterviewPage: React.FC = () => {
   // Keep the created interview when generation fails so retries never create
   // a duplicate record.
   const [createdInterviewId, setCreatedInterviewId] = useState<string | null>(null)
+  const submissionInProgress = useRef(false)
 
   const isSubmitting = step !== 'idle'
   const isRetryingGeneration = createdInterviewId !== null
@@ -114,15 +120,15 @@ export const NewInterviewPage: React.FC = () => {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (isSubmitting) return
+    if (isSubmitting || submissionInProgress.current) return
     if (!validate()) return
 
+    submissionInProgress.current = true
     setApiError(null)
+    let interviewId = createdInterviewId
 
     try {
       // ── Step A: Create interview (skip if retrying after a generation failure) ──
-      let interviewId = createdInterviewId
-
       if (!interviewId) {
         setStep('creating')
         const interview = await createInterview({
@@ -145,8 +151,14 @@ export const NewInterviewPage: React.FC = () => {
       setStep('navigating')
       navigate(`/interviews/${interviewId}/room`)
     } catch (err: unknown) {
-      setApiError(extractApiError(err))
+      setApiError(
+        isClientRequestTimeout(err) && interviewId
+          ? 'The browser stopped waiting, but the backend may still finish generating questions. Retrying will use this same interview and return the saved questions if generation has completed.'
+          : extractApiError(err)
+      )
       setStep('idle')
+    } finally {
+      submissionInProgress.current = false
     }
   }
 
@@ -183,7 +195,7 @@ export const NewInterviewPage: React.FC = () => {
         <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
           Define the role and parameters. InterviewOS will generate a tailored question set
           with weighted evaluation criteria using the local{' '}
-          <span className="font-mono text-indigo-400">qwen2.5:3b</span> model.
+          <span className="font-mono text-indigo-400">Ollama model</span>.
         </p>
       </div>
 
@@ -372,7 +384,7 @@ export const NewInterviewPage: React.FC = () => {
               <p className="text-sm font-medium text-indigo-300">{STEP_LABELS[step]}</p>
               {step === 'generating' && (
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Local model inference may take 20–60 seconds depending on hardware.
+                  Local model inference can take several minutes, especially while the model loads. Keep this page open.
                 </p>
               )}
             </div>

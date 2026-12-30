@@ -11,6 +11,9 @@ import type {
   ApiErrorResponse,
 } from '../types'
 
+const QUESTION_GENERATION_TIMEOUT_MS = 660_000
+const ANSWER_EVALUATION_TIMEOUT_MS = 900_000
+
 function readApiErrorResponse(value: unknown): ApiErrorResponse | null {
   if (typeof value !== 'object' || value === null || !('message' in value)) {
     return null
@@ -26,6 +29,14 @@ function readApiErrorResponse(value: unknown): ApiErrorResponse | null {
       : []
 
   return { message: value.message, errors }
+}
+
+export function isClientRequestTimeout(error: unknown): boolean {
+  return (
+    error instanceof AxiosError &&
+    !error.response &&
+    (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT')
+  )
 }
 
 /**
@@ -47,7 +58,7 @@ export function extractApiError(error: unknown): string {
     if (error.response?.status === 409) return 'Operation conflicts with the current state.'
     if (error.response?.status === 422) return 'Invalid request. Please check your input.'
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-      return 'Request timed out. The model may be slow to respond.'
+      return 'The request exceeded the browser wait limit. The server may still finish processing it.'
     }
     if (!error.response) return 'Cannot reach the server. Check that the backend is running on port 8000.'
     if (error.response.status >= 500) {
@@ -81,7 +92,9 @@ export async function generateInterviewQuestions(
   interviewId: string
 ): Promise<InterviewQuestionResponse[]> {
   const response = await apiClient.post<InterviewQuestionResponse[]>(
-    `/api/interviews/${interviewId}/questions`
+    `/api/interviews/${interviewId}/questions`,
+    undefined,
+    { timeout: QUESTION_GENERATION_TIMEOUT_MS }
   )
   return response.data
 }
@@ -125,7 +138,8 @@ export async function submitAnswer(
 ): Promise<InterviewAnswerResponse> {
   const response = await apiClient.post<InterviewAnswerResponse>(
     `/api/interviews/${interviewId}/questions/${questionId}/answers`,
-    data
+    data,
+    { timeout: ANSWER_EVALUATION_TIMEOUT_MS }
   )
   return response.data
 }
@@ -155,5 +169,19 @@ export async function getInterviewReport(
   const response = await apiClient.get<InterviewReportResponse>(
     `/api/interviews/${interviewId}/report`
   )
+  return response.data
+}
+
+export interface InterviewPage {
+  total: number
+  completed: number
+  inProgress: number
+  items: (InterviewResponse & { hasQuestions: boolean })[]
+}
+
+export async function listInterviews(offset: number, limit: number) {
+  const response = await apiClient.get<InterviewPage>('/api/interviews', {
+    params: { offset, limit },
+  })
   return response.data
 }

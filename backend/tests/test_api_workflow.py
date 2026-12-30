@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import time
 from uuid import UUID
 
 import pytest
@@ -212,6 +213,75 @@ def test_malformed_generation_is_rejected_without_persisting_questions(
     response = client.post(f"/api/interviews/{interview['id']}/questions")
     assert response.status_code == 502
     assert client.get(f"/api/interviews/{interview['id']}").json()["questions"] == []
+
+
+def test_generation_timeout_is_recoverable_and_retry_persists_once(
+    client,
+    monkeypatch,
+    session_factory,
+):
+    from app.ai.services.question_service import QuestionGenerationTimeout
+    from app.services import question_service
+
+    interview = create_interview(client, 1)
+    monkeypatch.setattr(
+        question_service,
+        "question_graph",
+        MockGraph(error=QuestionGenerationTimeout("internal timeout detail")),
+    )
+    timed_out = client.post(f"/api/interviews/{interview['id']}/questions")
+    assert timed_out.status_code == 504
+    assert timed_out.json()["message"] == (
+        "Question generation timed out while waiting for the AI provider. "
+        "Please retry generation."
+    )
+    assert client.get(f"/api/interviews/{interview['id']}").json()["questions"] == []
+
+    class SlowGraph(MockGraph):
+        def invoke(self, state):
+            time.sleep(0.02)
+            return super().invoke(state)
+
+    successful_graph = SlowGraph(result=generated_questions(1))
+    monkeypatch.setattr(question_service, "question_graph", successful_graph)
+    generated = client.post(f"/api/interviews/{interview['id']}/questions")
+    assert generated.status_code == 200
+    assert len(generated.json()) == 1
+
+    retry = client.post(f"/api/interviews/{interview['id']}/questions")
+    assert retry.status_code == 200
+    assert retry.json() == generated.json()
+    assert len(successful_graph.calls) == 1
+
+    with session_factory() as session:
+        saved = session.scalars(
+            select(InterviewQuestion).where(
+                InterviewQuestion.interview_id == UUID(interview["id"])
+            )
+        ).all()
+        assert len(saved) == 1
+        assert saved[0].question_text == "Explain concept 1."
+
+
+def test_generation_quota_exhaustion_returns_rate_limit_status(
+    client,
+    monkeypatch,
+):
+    from app.ai.services.question_service import QuestionGenerationRateLimit
+    from app.services import question_service
+
+    interview = create_interview(client, 1)
+    monkeypatch.setattr(
+        question_service,
+        "question_graph",
+        MockGraph(error=QuestionGenerationRateLimit(
+            "Gemini rate limit or quota was reached. Check the project's Gemini quota."
+        )),
+    )
+
+    response = client.post(f"/api/interviews/{interview['id']}/questions")
+    assert response.status_code == 429
+    assert "Gemini rate limit or quota was reached" in response.json()["message"]
 
 
 def test_lifecycle_transitions_and_question_progression(
@@ -458,10 +528,22 @@ def test_report_aggregates_persisted_answer_without_new_evaluation(
     client.post(f"/api/interviews/{interview['id']}/start")
     graph = MockGraph(result=completed_evaluation())
     monkeypatch.setattr(answer_service, "evaluation_graph", graph)
-    client.post(
+    submission = client.post(
         f"/api/interviews/{interview['id']}/questions/{questions[0]['id']}/answers",
-        json={"candidateAnswer": "Concept 1 is supported. Trade-off 1 is explained."},
+        json={
+            "candidateAnswer": (
+                "CONCEPT 1, is supported. Trade-off 1 is explained."
+            )
+        },
     )
+    assert submission.status_code == 201
+    submitted_answer = submission.json()
+    assert submitted_answer["completeness"] == 10
+    assert submitted_answer["criterionAssessments"][0] == {
+        "criterion": "Concept 1",
+        "status": "COVERED",
+        "evidence": "CONCEPT 1, is supported",
+    }
     report = client.get(f"/api/interviews/{interview['id']}/report")
     assert report.status_code == 200
     saved_answer = report.json()["questions"][0]["answers"][0]
@@ -475,12 +557,12 @@ def test_report_aggregates_persisted_answer_without_new_evaluation(
         {
             "criterion": "Concept 1",
             "status": "COVERED",
-            "evidence": "Concept 1 is supported.",
+            "evidence": "CONCEPT 1, is supported",
         },
         {
             "criterion": "Trade-off 1",
             "status": "COVERED",
-            "evidence": "Trade-off 1 is explained.",
+            "evidence": "Trade-off 1 is explained",
         },
     ]
     assert saved_answer["strengths"] == ["Concept 1", "Trade-off 1"]
@@ -500,6 +582,18 @@ def test_report_aggregates_persisted_answer_without_new_evaluation(
             (item.criterion, item.status.value, item.evidence)
             for item in persisted_answer.assessments
         ] == [
-            ("Concept 1", "COVERED", "Concept 1 is supported."),
-            ("Trade-off 1", "COVERED", "Trade-off 1 is explained."),
+            ("Concept 1", "COVERED", "CONCEPT 1, is supported"),
+            ("Trade-off 1", "COVERED", "Trade-off 1 is explained"),
         ]
+
+
+def test_interview_history(client, monkeypatch):
+    assert client.get("/api/interviews").json() == {
+        "items": [], "total": 0, "completed": 0, "inProgress": 0,
+    }
+    generate_for_interview(client, monkeypatch)
+    create_interview(client)
+    pages = [client.get(f"/api/interviews?offset={i}&limit=1").json() for i in range(2)]
+    assert all(page["total"] == 2 for page in pages)
+    assert {page["items"][0]["hasQuestions"] for page in pages} == {True, False}
+    assert client.get("/api/interviews?limit=101").status_code == 400

@@ -1,49 +1,49 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import {
-  Users,
-  BrainCircuit,
-  Database,
-  ArrowUpRight,
-  Terminal,
-  Play,
-  Layers,
-  Sparkles,
-  Server,
-} from 'lucide-react'
+import { Play } from 'lucide-react'
 import { StatusBadge } from '../components/common/StatusBadge'
 import { useHealthCheck } from '../hooks/useHealthCheck'
-import type { InterviewSummary } from '../types'
+import { useNavigate } from 'react-router-dom'
+import { extractApiError, generateInterviewQuestions, listInterviews, type InterviewPage } from '../services/interviewApi'
 
-const sampleInterviews: InterviewSummary[] = [
-  {
-    id: 'int-001',
-    candidateName: 'Aditi Sharma',
-    role: 'Senior Backend Engineer (Python/FastAPI)',
-    status: 'COMPLETED',
-    score: 88,
-    createdAt: '2026-11-04 18:30',
-  },
-  {
-    id: 'int-002',
-    candidateName: 'Devansh Verma',
-    role: 'Distributed Systems Architect',
-    status: 'IN_PROGRESS',
-    score: undefined,
-    createdAt: '2026-11-04 19:45',
-  },
-  {
-    id: 'int-003',
-    candidateName: 'Kavita Nair',
-    role: 'Full Stack Engineer (React/Postgres)',
-    status: 'PENDING',
-    score: undefined,
-    createdAt: '2026-11-04 21:10',
-  },
-]
+export function DashboardPage({ history = false }: { history?: boolean }) {
+  const { health, loading } = useHealthCheck()
+  const navigate = useNavigate()
+  const [offset, setOffset] = React.useState(0)
+  const [retry, setRetry] = React.useState(0)
+  const [page, setPage] = React.useState<InterviewPage>()
+  const [error, setError] = React.useState('')
+  const [busy, setBusy] = React.useState('')
+  const limit = history ? 10 : 5
 
-export const DashboardPage: React.FC = () => {
-  const { health, loading, latencyMs } = useHealthCheck()
+  React.useEffect(() => {
+    let active = true
+    listInterviews(offset, limit).then(
+      result => { if (active) setPage(result) },
+      reason => { if (active) setError(extractApiError(reason)) },
+    )
+    return () => { active = false }
+  }, [offset, limit, retry])
+
+  function reload(next: number) {
+    setPage(undefined)
+    setError('')
+    setOffset(next)
+    setRetry(value => value + 1)
+  }
+
+  async function prepare(id: string) {
+    setBusy(id)
+    setError('')
+    try {
+      await generateInterviewQuestions(id)
+      navigate('/interviews/' + id + '/room')
+    } catch (reason) {
+      setError(extractApiError(reason))
+    } finally {
+      setBusy('')
+    }
+  }
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -51,13 +51,10 @@ export const DashboardPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
-            Technical Interview Dashboard
-            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/60">
-              Dev Mode
-            </span>
+            {history ? 'Interview history' : 'Technical Interview Dashboard'}
           </h1>
           <p className="text-sm text-zinc-400 mt-1">
-            Real-time telemetry, adaptive interview lifecycles, and LangGraph-powered evaluations.
+            Continue a practice session or review feedback from a completed interview.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -71,172 +68,59 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1 */}
-        <div className="p-5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700/80 transition-colors">
-          <div className="flex items-center justify-between text-zinc-400 mb-3">
-            <span className="text-xs font-medium">Conducted Interviews</span>
-            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-zinc-100 font-mono tracking-tight">3</div>
-          <div className="flex items-center gap-1.5 mt-2 text-[11px] text-zinc-400">
-            <span className="text-emerald-400 font-medium flex items-center">
-              Active <ArrowUpRight className="w-3 h-3" />
-            </span>
-            <span>Recorded in PostgreSQL</span>
-          </div>
-        </div>
 
-        {/* Metric 2 */}
-        <div className="p-5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700/80 transition-colors">
-          <div className="flex items-center justify-between text-zinc-400 mb-3">
-            <span className="text-xs font-medium">Generated Questions</span>
-            <div className="p-2 rounded-lg bg-violet-500/10 text-violet-400 border border-violet-500/20">
-              <BrainCircuit className="w-4 h-4" />
-            </div>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {[
+          ['Total sessions', page?.total],
+          ['In progress', page?.inProgress],
+          ['Completed', page?.completed],
+          ['Backend', loading ? '...' : health?.status === 'UP' ? 'Online' : 'Offline'],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <div className="text-xs text-zinc-400">{label}</div>
+            <div className="mt-2 text-xl font-semibold text-zinc-100">{value ?? '—'}</div>
           </div>
-          <div className="text-2xl font-bold text-zinc-100 font-mono tracking-tight">6</div>
-          <div className="flex items-center gap-1.5 mt-2 text-[11px] text-zinc-400">
-            <span className="text-indigo-400 font-mono">9 criteria</span>
-            <span>rubric calibrated</span>
-          </div>
-        </div>
-
-        {/* Metric 3 */}
-        <div className="p-5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700/80 transition-colors">
-          <div className="flex items-center justify-between text-zinc-400 mb-3">
-            <span className="text-xs font-medium">AI Model Engine</span>
-            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              <Sparkles className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-lg font-bold text-zinc-100 font-mono tracking-tight">qwen2.5:3b</div>
-          <div className="flex items-center gap-1.5 mt-2 text-[11px] text-zinc-400">
-            <span className="text-emerald-400 font-medium">Ollama Live</span>
-            <span>11434 local</span>
-          </div>
-        </div>
-
-        {/* Metric 4 */}
-        <div className="p-5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700/80 transition-colors">
-          <div className="flex items-center justify-between text-zinc-400 mb-3">
-            <span className="text-xs font-medium">Backend Health</span>
-            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <Server className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold font-mono tracking-tight text-emerald-400">
-            {loading ? '...' : health?.status === 'UP' ? '200 OK' : 'OFFLINE'}
-          </div>
-          <div className="flex items-center gap-1.5 mt-2 text-[11px] text-zinc-400">
-            <span className="font-mono text-zinc-300">
-              {latencyMs !== null ? `${latencyMs}ms latency` : 'Standby'}
-            </span>
-          </div>
-        </div>
+        ))}
       </div>
-
-      {/* Infrastructure & Architecture Overview */}
-      <div className="p-6 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <Layers className="w-4 h-4 text-indigo-400" />
-            <h2 className="text-sm font-semibold text-zinc-200">Local Architecture Stack</h2>
-          </div>
-          <span className="text-xs text-zinc-500 font-mono">InterviewOS Pipeline</span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-lg bg-zinc-950/60 border border-zinc-800/60 flex items-start gap-3">
-            <Terminal className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
-            <div>
-              <div className="text-xs font-medium text-zinc-200">Python 3.13 & FastAPI</div>
-              <p className="text-[11px] text-zinc-400 mt-1">
-                Async REST API running on port 8000 with Pydantic v2 validation and Alembic migrations.
-              </p>
+      <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 text-sm text-zinc-200">
+        <header className="flex justify-between p-5">
+          <h2 className="font-semibold">{history ? 'All sessions' : 'Recent sessions'}</h2>
+          {!history && <Link className="text-indigo-300" to="/interviews">View all</Link>}
+        </header>
+        {error && <div role="alert" className="p-5 text-rose-300">{error}
+          <button className="ml-3 underline" onClick={() => reload(offset)}>Refresh</button>
+        </div>}
+        {!page && !error && <p role="status" className="p-5">Loading sessions...</p>}
+        {page?.total === 0 && <p className="p-5 text-zinc-400">Your first interview will appear here once you create it.</p>}
+        {page?.items.map(item => {
+          const done = item.status === 'COMPLETED'
+          return (
+            <div key={item.id} className="flex flex-wrap items-center gap-4 border-t border-zinc-800 p-5">
+              <div className="min-w-0 flex-auto">
+                <h3 className="break-words font-medium">{item.targetRole}</h3>
+                <p className="mt-1 text-xs text-zinc-400">{item.difficulty} · {new Date(item.createdAt).toLocaleString()}</p>
+              </div>
+              <StatusBadge status={item.status} />
+              {item.status === 'CREATED' && !item.hasQuestions ? (
+                <button className="text-indigo-300 disabled:opacity-60" disabled={!!busy} onClick={() => prepare(item.id)}>
+                  {busy === item.id ? 'Generating...' : 'Generate questions'}
+                </button>
+              ) : (
+                <Link className="text-indigo-300 hover:underline" to={'/interviews/' + item.id + (done ? '/report' : '/room')}>
+                  {done ? 'View report' : item.status === 'CREATED' ? 'Start' : 'Resume'}
+                </Link>
+              )}
             </div>
-          </div>
-
-          <div className="p-4 rounded-lg bg-zinc-950/60 border border-zinc-800/60 flex items-start gap-3">
-            <Database className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
-            <div>
-              <div className="text-xs font-medium text-zinc-200">PostgreSQL 17 Alpine</div>
-              <p className="text-[11px] text-zinc-400 mt-1">
-                Dockerized database reusing persistent <code className="text-zinc-300">interviewos-postgres-data</code> volume.
-              </p>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-lg bg-zinc-950/60 border border-zinc-800/60 flex items-start gap-3">
-            <BrainCircuit className="w-5 h-5 text-purple-400 shrink-0 mt-0.5" />
-            <div>
-              <div className="text-xs font-medium text-zinc-200">LangGraph & Ollama</div>
-              <p className="text-[11px] text-zinc-400 mt-1">
-                Evaluations run outside database transactions with dedicated pending state and failure recovery.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Interviews Table */}
-      <div className="rounded-xl bg-zinc-900/60 border border-zinc-800/80 overflow-hidden">
-        <div className="px-6 py-4 border-b border-zinc-800/80 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-200">Recent Interview Sessions</h2>
-            <p className="text-xs text-zinc-500 mt-0.5">Sample candidate evaluations in progress</p>
-          </div>
-          <button className="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
-            View All
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-zinc-950/50 text-zinc-400 border-b border-zinc-800/80 font-medium">
-              <tr>
-                <th className="px-6 py-3">Candidate</th>
-                <th className="px-6 py-3">Target Role</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3">Score</th>
-                <th className="px-6 py-3">Timestamp</th>
-                <th className="px-6 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
-              {sampleInterviews.map((interview) => (
-                <tr key={interview.id} className="hover:bg-zinc-800/30 transition-colors">
-                  <td className="px-6 py-3.5 font-medium text-zinc-200 flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-[10px] text-zinc-400 font-bold">
-                      {interview.candidateName[0]}
-                    </div>
-                    {interview.candidateName}
-                  </td>
-                  <td className="px-6 py-3.5 text-zinc-400">{interview.role}</td>
-                  <td className="px-6 py-3.5">
-                    <StatusBadge status={interview.status} />
-                  </td>
-                  <td className="px-6 py-3.5 font-mono">
-                    {interview.score !== undefined ? (
-                      <span className="text-emerald-400 font-semibold">{interview.score}%</span>
-                    ) : (
-                      <span className="text-zinc-500">—</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-3.5 text-zinc-500 font-mono">{interview.createdAt}</td>
-                  <td className="px-6 py-3.5 text-right">
-                    <button className="text-xs text-zinc-400 hover:text-zinc-200 font-medium transition-colors">
-                      Review
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          )
+        })}
+        {history && page && page.total > limit && (
+          <footer className="flex justify-between border-t border-zinc-800 p-5">
+            <button disabled={!offset || !!busy} className="disabled:opacity-40" onClick={() => reload(offset - limit)}>Previous</button>
+            <span>{offset + 1}–{offset + page.items.length} of {page.total}</span>
+            <button disabled={offset + limit >= page.total || !!busy} className="disabled:opacity-40" onClick={() => reload(offset + limit)}>Next</button>
+          </footer>
+        )}
+      </section>
     </div>
   )
 }

@@ -3,17 +3,17 @@
 InterviewOS is an adaptive technical-interview platform. The React frontend
 communicates with one Python FastAPI backend. That backend owns the API,
 interview lifecycle, PostgreSQL persistence, and internal LangGraph workflows.
-Ollama runs the local `qwen2.5:3b` model; it is not a second application
-service.
+Gemini is the default inference provider; Ollama remains an optional local
+provider.
 
 ## Architecture
 
 - `backend/` — Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic,
-  LangGraph, LangChain, and Ollama integration.
+  LangGraph, LangChain, Gemini integration, and optional Ollama integration.
 - `frontend/` — React 19, TypeScript, Vite, Tailwind CSS, Axios, and React
   Router.
 - `docs/` — architecture, engineering notes, and interview preparation.
-- PostgreSQL 17 — persistent interviews, questions, criteria, answers, and
+- PostgreSQL 17 or 18 — persistent interviews, questions, criteria, answers, and
   evaluations.
 
 Question generation and answer evaluation invoke LangGraph directly in backend
@@ -26,16 +26,23 @@ answer and records `FAILED`.
 - Windows PowerShell (commands below use PowerShell syntax).
 - Python 3.13.
 - Node.js and npm (for the Vite frontend).
-- PostgreSQL 17, either an existing local instance or Docker.
-- Ollama with `qwen2.5:3b` downloaded for live AI evaluation.
+- PostgreSQL 17 or 18 installed locally.
+- A Google Gemini API key for the default provider, or Ollama with
+  `gpt-oss:20b` downloaded when selecting the local provider.
 
 ## Local setup
 
 ### 1. Start PostgreSQL
 
-Use the existing PostgreSQL instance if it already contains InterviewOS data.
-Do not initialize a new database over that data. Alternatively, start the
-PostgreSQL Compose profile after setting up the root `.env` as described below.
+For the configured Windows workspace, run `.\start-local.ps1` from the
+repository root to start the private PostgreSQL 18 instance on localhost:5434
+and the backend. Run `npm run dev` in `frontend` in a second terminal.
+Stopping the backend leaves PostgreSQL running. To stop this instance, run
+`& "$env:ProgramFiles\PostgreSQL\18\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\InterviewOS\pg18" stop`.
+
+On a fresh machine, start your local PostgreSQL service and create an
+`interviewos` database owned by your application role, or reuse an existing
+database. Follow the manual steps below with your own port and credentials.
 
 ### 2. Create and configure the Python environment
 
@@ -45,13 +52,13 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Edit `backend\.env` and set `DATABASE_URL` to the PostgreSQL database that
 contains the existing InterviewOS schema. URL-encode special characters in the
-database username or password. Set `OLLAMA_BASE_URL` if Ollama is not listening
-at `http://localhost:11434`.
+database username or password. When using Ollama, set `OLLAMA_BASE_URL` if it
+is not listening at `http://localhost:11434`.
 
 Before upgrading a database created by the Java application, set
 `LEGACY_TIMESTAMP_TIMEZONE` to the timezone used by the Java host when it wrote
@@ -72,14 +79,62 @@ does not drop tables or copy candidate records elsewhere. On an empty database
 it creates the Python schema. SQLAlchemy `create_all()` is used only by isolated
 tests, never to manage production schema.
 
-### 4. Install Ollama and run the backend
+### 4. Configure the LLM provider and run the backend
 
-In another PowerShell window:
+The backend reads provider settings from the process environment first, then
+`backend/.env`. The Gemini key is only used by the backend and must never be
+placed in frontend environment files. Create the backend env file only when it
+does not exist:
 
 ```powershell
-ollama pull qwen2.5:3b
+if (-not (Test-Path .\backend\.env)) {
+  Copy-Item .\backend\.env.example .\backend\.env
+}
+```
+
+Configure these values in `backend/.env` for Gemini:
+
+```dotenv
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-google-ai-studio-api-key
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_TIMEOUT_SECONDS=600
+```
+
+The backend uses LangChain's `ChatGoogleGenerativeAI` with Gemini native
+JSON-schema structured output. The existing Pydantic schemas validate both
+generated question sets and independent criterion assessments. Scores remain
+deterministic backend calculations. Transient network/server errors and
+explicitly transient rate limits receive at most three attempts with bounded
+exponential backoff. Authentication failures and quota exhaustion are surfaced
+without retry. Provider switching is explicit; there is no silent fallback.
+
+Gemini free-tier quotas and request limits vary by model, region, account, and
+Google policy. Check the current Google AI Studio quota before relying on
+free-tier capacity. HTTP 429 quota errors are reported so the user can retry
+later or adjust their plan.
+
+To switch explicitly to local Ollama, configure:
+
+```dotenv
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=gpt-oss:20b
+OLLAMA_TIMEOUT_SECONDS=600
+```
+
+Then start Ollama and ensure the model is installed:
+
+```powershell
+ollama pull gpt-oss:20b
 ollama serve
 ```
+
+Ollama keeps its existing structured-output integration. For GPT-OSS,
+reasoning is set to `low` with a 4K context and 1K output limit. Gemini and
+Ollama use separate configurable timeouts, each bounded at ten minutes. The
+question-generation browser request allows an additional minute for validation
+and persistence.
 
 Start the API from the repository root with the development script. The
 `-StopExisting` switch stops only confirmed InterviewOS listeners on port 8000,
@@ -95,9 +150,30 @@ and HTTP access logging; press `Ctrl+C` in that terminal to stop it cleanly:
 - Health: <http://localhost:8000/api/health>
 - Swagger UI: <http://localhost:8000/docs>
 
-The app reads `DATABASE_URL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`,
-`OLLAMA_TIMEOUT_SECONDS`, and `CORS_ORIGINS` from the environment or
-`backend/.env`.
+The app reads `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
+`GEMINI_TIMEOUT_SECONDS`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`,
+`OLLAMA_TIMEOUT_SECONDS`, `DATABASE_URL`, and `CORS_ORIGINS` from the
+environment or `backend/.env`. Shell environment variables take precedence
+over `.env` values. For a one-session PowerShell override that does not edit
+`backend/.env`:
+
+```powershell
+$env:LLM_PROVIDER = 'gemini'
+$env:GEMINI_API_KEY = 'your-google-ai-studio-api-key'
+$env:GEMINI_MODEL = 'gemini-2.5-flash'
+$env:GEMINI_TIMEOUT_SECONDS = '600'
+.\backend\scripts\start-dev.ps1 -StopExisting
+```
+
+To switch back, set `LLM_PROVIDER=ollama` and configure the Ollama variables
+above, then restart the backend.
+
+Ordinary frontend API calls wait up to 30 seconds. Question generation uses an
+11-minute request timeout (including response validation and persistence), and
+answer evaluation uses a 15-minute timeout. A browser timeout does not cancel
+backend inference; retrying question generation with the same interview ID
+returns already-persisted questions rather than creating another interview or
+question set.
 
 ### 5. Start the frontend
 
@@ -114,14 +190,14 @@ Vite serves the frontend at <http://localhost:5173>. The example
 `VITE_API_BASE_URL` points to the local backend at `http://localhost:8000`;
 change it in `frontend/.env.local` if the backend uses another URL.
 
-## Docker Compose
+## Optional Docker Compose alternative
 
 The Compose PostgreSQL service reuses the named `interviewos-postgres-data`
 volume. If this volume is not present on a fresh machine, create it first:
 
 ```powershell
 docker volume create interviewos-postgres-data
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Edit the root `.env` and use a local-only password. **Do not start the Compose
@@ -212,8 +288,8 @@ Content-Type: application/json
 Only the current question of an `IN_PROGRESS` interview accepts one nonblank
 answer. The backend loads evaluation criteria from PostgreSQL; clients cannot
 override them. The response includes evaluation status, scores, assessments,
-feedback, and any suggested follow-up. If Ollama fails, the answer remains
-persisted with `FAILED` status and no evaluation scores.
+feedback, and any suggested follow-up. If the configured AI provider fails,
+the answer remains persisted with `FAILED` status and no evaluation scores.
 
 ### Adaptive follow-ups and reporting
 
@@ -233,7 +309,7 @@ LLM call. Only `IN_PROGRESS` interviews can be completed.
 
 ## PowerShell API walkthrough
 
-With the backend on port 8000 and Ollama/PostgreSQL configured:
+With the backend on port 8000 and the configured AI provider/PostgreSQL ready:
 
 ```powershell
 $base = "http://localhost:8000"

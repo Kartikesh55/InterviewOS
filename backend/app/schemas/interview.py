@@ -44,3 +44,14 @@ class InterviewQuestionReportResponse(InterviewQuestionResponse):
 
 class InterviewReportResponse(InterviewDetailsResponse):
     questions: list[InterviewQuestionReportResponse]
+
+
+class SessionSummary(InterviewResponse):
+    has_questions: bool
+
+
+class InterviewPage(ApiSchema):
+    items: list[SessionSummary]
+    total: int
+    completed: int
+    in_progress: int

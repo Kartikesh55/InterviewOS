@@ -9,6 +9,8 @@ from app.schemas.interview import (
     CreateInterviewRequest,
     InterviewDetailsResponse,
     InterviewResponse,
+    InterviewPage,
+    SessionSummary,
 )
 from app.services.mapping import interview_response, question_response
 
@@ -84,3 +86,16 @@ def complete_interview(session: Session, interview_id: UUID) -> InterviewRespons
         interview.status = InterviewStatus.COMPLETED
         session.flush()
         return interview_response(interview)
+
+
+def list_interviews(session: Session, offset: int, limit: int) -> InterviewPage:
+    counts, rows = interview_repository.list_interviews(session, offset, limit)
+    return InterviewPage(
+        total=sum(counts.values()),
+        completed=counts.get(InterviewStatus.COMPLETED, 0),
+        in_progress=counts.get(InterviewStatus.IN_PROGRESS, 0),
+        items=[
+            SessionSummary(**interview_response(row).model_dump(), has_questions=ready)
+            for row, ready in rows
+        ],
+    )
