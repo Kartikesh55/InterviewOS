@@ -6,6 +6,16 @@ interview lifecycle, PostgreSQL persistence, and internal LangGraph workflows.
 Gemini is the default inference provider; Ollama remains an optional local
 provider.
 
+## Current interview scope
+
+- **Technical interview** generates role-specific questions. Add a resume to
+  focus the same interview on your projects and technical decisions.
+- **Live coding interview** starts a separate three-question round. You can
+  start it directly from the dashboard.
+
+Both paths end with a report. HR and behavioral interviews are deferred
+and are outside the current release scope.
+
 ## Architecture
 
 - `backend/` — Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic,
@@ -442,7 +452,7 @@ versioned prompts when adding problems so saved sessions remain readable.
 
 Run npm test in frontend with Node 24 to check the runner and voice controls.
 
-### Voice interviews
+### Voice controls for technical interviews
 
 Choose an interviewer voice and playback speed independently of dictation
 language (English India, US or UK). Auto prefers natural voices where available.

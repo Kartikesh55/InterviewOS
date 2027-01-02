@@ -309,6 +309,8 @@ def evaluate_answer(
     for index, criterion in enumerate(evaluation_criteria, start=1):
         prompt = f"""
 You are an experienced and fair technical interviewer.
+Keep follow-ups technical. Exclude HR screening, behavioral questions,
+culture fit and compensation discussions.
 
 Evaluate the candidate's technical accuracy, clarity, and depth on a 0-10 scale.
 Assess the one supplied criterion independently. Use only the candidate's

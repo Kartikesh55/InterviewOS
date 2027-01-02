@@ -38,6 +38,8 @@ You are an experienced technical interviewer.
 
 Generate exactly {number_of_questions} technical interview questions for
 the role of {target_role}.
+Focus on technical skills and engineering decisions. Exclude HR screening,
+behavioral questions, culture fit and compensation discussions.
 
 Difficulty: {difficulty}
 

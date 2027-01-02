@@ -195,7 +195,7 @@ export const NewInterviewPage: React.FC = () => {
           <span>AI-Powered Technical Interview</span>
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
-          Configure New Interview
+          Configure technical interview
         </h1>
         <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
           Define the role and parameters. InterviewOS will generate a tailored question set

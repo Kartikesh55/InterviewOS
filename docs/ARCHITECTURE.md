@@ -9,6 +9,15 @@ truth. Gemini is the default external provider; Ollama runs locally when
 selected explicitly through `LLM_PROVIDER`. The backend calls provider clients
 directly rather than introducing a separate internal AI microservice.
 
+## Interview paths
+
+Technical interviews use AI-generated questions and adaptive technical
+follow-ups. Optional resume context personalizes the questions. Live coding
+uses a saved sequence of three progressively harder problems. Test results
+determine coding scores and the model provides efficiency feedback.
+Both paths share the interview lifecycle and complete directly after the
+final evaluated answer. See the [current release scope](../README.md#current-interview-scope).
+
 ## Modules
 
 ```text

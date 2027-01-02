@@ -61,10 +61,10 @@ export function DashboardPage({ history = false }: { history?: boolean }) {
           <path fill="url(#fade)" d="M0 0H600V240H0Z"/>
         </svg>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{history ? 'Interview history' : 'Practice dashboard'}</h1>
-        <p className="mt-2 max-w-xs text-sm leading-6 text-[#e0e1ff]">{history ? 'Resume a session or revisit your feedback.' : 'Practice for a role, explore your projects and get feedback on each answer.'}</p>
+        <p className="mt-2 max-w-xs text-sm leading-6 text-[#e0e1ff]">{history ? 'Resume a session or revisit your feedback.' : 'Answer technical questions about a role or your resume, or start a live coding round.'}</p>
         <div className="mt-5 flex flex-wrap gap-2">
         <Link to="/interviews/new" className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#29265e] hover:bg-[#eeecff]">
-          <Plus size={17}/>New interview
+          <Plus size={17}/>Technical interview
         </Link>
         {!history && <Link to="/coding" className="inline-flex items-center gap-2 rounded-lg border border-white/40 bg-black/15 px-4 py-2.5 text-sm font-bold text-white hover:bg-black/25">
           <CodeXml size={18}/>Live coding interview
