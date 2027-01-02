@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { InterviewVoice } from '../components/InterviewVoice'
 import type { FormEvent, ReactNode } from 'react'
 import {
   AlertCircle,
@@ -59,6 +60,7 @@ export function InterviewRoomPage() {
   const [question, setQuestion] = useState<InterviewQuestionResponse | null>(null)
   const [answer, setAnswer] = useState<InterviewAnswerResponse | null>(null)
   const [answerText, setAnswerText] = useState('')
+  const [dictating, setDictating] = useState(false)
   const [action, setAction] = useState<RoomAction>('loading')
   const [error, setError] = useState<string | null>(null)
   const [answerError, setAnswerError] = useState<string | null>(null)
@@ -156,7 +158,7 @@ export function InterviewRoomPage() {
 
   async function handleSubmitAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!interviewId || !question || action !== 'idle' || answer || submissionUncertain) return
+    if (!interviewId || !question || action !== 'idle' || answer || submissionUncertain || dictating) return
 
     if (!answerText.trim()) {
       setAnswerError('Write an answer before submitting.')
@@ -376,6 +378,16 @@ export function InterviewRoomPage() {
           <EvaluationResult answer={answer} />
         ) : (
           <form onSubmit={handleSubmitAnswer} className="space-y-3">
+            <InterviewVoice
+              key={question.id}
+              question={question.questionText}
+              disabled={isBusy || submissionUncertain}
+              onActive={setDictating}
+              onAppend={text => {
+                setAnswerText(previous => previous && !/\s$/.test(previous) ? previous + ' ' + text : previous + text)
+                setAnswerError(null)
+              }}
+            />
             <label htmlFor="candidate-answer" className="block text-sm font-semibold text-zinc-200">
               Your answer
             </label>
@@ -404,7 +416,7 @@ export function InterviewRoomPage() {
               </p>
               <button
                 type="submit"
-                disabled={isBusy || submissionUncertain}
+                disabled={isBusy || submissionUncertain || dictating}
                 className={primaryButtonClass}
               >
                 {action === 'submitting' || action === 'loading' ? (

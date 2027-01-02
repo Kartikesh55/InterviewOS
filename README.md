@@ -414,7 +414,17 @@ npm run build
 npm run lint
 ```
 
-There is currently no frontend test script.
+Run `npm test` in frontend with Node 24 for simulated browser speech tests.
+
+### Voice interviews
+
+In an unanswered interview question, choose English (India, US or UK).
+Use Read question aloud for playback, or Dictate answer for live transcription.
+Allow microphone access only when you want to dictate. Stop dictation and
+review the text before submitting. Changing tabs stops voice activity.
+Browser speech support varies. The browser may send audio or question text
+to its own speech service. InterviewOS receives the submitted answer as text
+and does not record audio. Typing works without microphone permission.
 
 ## Evaluation limitations
 
