@@ -19,9 +19,14 @@ router = APIRouter(prefix="/api/coding", tags=["coding"])
 def catalog():
     return [
         dict(key=key, title=p.title, difficulty=p.difficulty, prompt=p.prompt,
-             examples=p.examples, hints=p.hints, constraints=p.constraints, hiddenCount=len(p.hidden(None)))
+             examples=p.examples, hints=p.hints, constraints=p.constraints, hiddenCount=p.hidden_count)
         for key, p in PROBLEMS.items()
     ]
+
+
+@router.post("/start", response_model=InterviewResponse, status_code=201)
+def start_round(session: Annotated[Session, Depends(get_db_session)]):
+    return start_coding(session)
 
 
 @router.post("/{key}/start", response_model=InterviewResponse, status_code=201)

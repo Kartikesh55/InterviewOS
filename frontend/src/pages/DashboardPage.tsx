@@ -67,7 +67,7 @@ export function DashboardPage({ history = false }: { history?: boolean }) {
           <Plus size={17}/>New interview
         </Link>
         {!history && <Link to="/coding" className="inline-flex items-center gap-2 rounded-lg border border-white/40 bg-black/15 px-4 py-2.5 text-sm font-bold text-white hover:bg-black/25">
-          <CodeXml size={18}/>Practice live coding
+          <CodeXml size={18}/>Live coding interview
         </Link>}
         </div>
       </section>
@@ -101,7 +101,7 @@ export function DashboardPage({ history = false }: { history?: boolean }) {
               <BriefcaseBusiness size={18} className="hidden sm:block text-zinc-400"/>
               <div className="min-w-0 basis-full sm:basis-0 grow">
                 <h3 className="break-words font-medium">{item.targetRole}</h3>
-                <p className="mt-1 text-xs text-zinc-400"><span className="capitalize">{item.difficulty.toLowerCase()}</span> · {item.numberOfQuestions} {item.numberOfQuestions === 1 ? 'question' : 'questions'} · {new Date(item.createdAt).toLocaleString(undefined, {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}</p>
+                <p className="mt-1 text-xs text-zinc-400"><span className="capitalize">{item.targetRole === 'Live coding - progressive round' ? 'Mixed' : item.difficulty.toLowerCase()}</span> · {item.numberOfQuestions} {item.numberOfQuestions === 1 ? 'question' : 'questions'} · {new Date(item.createdAt).toLocaleString(undefined, {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}</p>
               </div>
               <StatusBadge status={item.status} label={done ? 'Completed' : item.status === 'CREATED' ? 'Created' : 'In progress'} />
               {item.status === 'CREATED' && !item.hasQuestions ? (

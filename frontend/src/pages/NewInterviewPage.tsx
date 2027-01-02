@@ -203,7 +203,7 @@ export const NewInterviewPage: React.FC = () => {
         </p>
       </div>
 
-      <Link to="/coding" className="block rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-sm font-semibold text-indigo-300">Practice live coding instead →</Link>
+      <Link to="/coding" className="block rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-sm font-semibold text-indigo-300">Start a live coding interview →</Link>
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
 
         {/* ── Target Role ─────────────────────────────────────────────────────── */}

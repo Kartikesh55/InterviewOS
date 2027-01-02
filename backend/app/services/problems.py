@@ -1,4 +1,5 @@
 """Versioned practice problems. Only numeric results cross the execution boundary."""
+from collections.abc import Callable
 from dataclasses import dataclass
 from random import Random
 
@@ -15,12 +16,17 @@ class Problem:
     checks: list[tuple[list[int], int]]
     hints: list[str]
     optimization: str
+    reference: Callable[[list[int]], int] | None = None
 
     @property
     def constraints(self):
         minimum = int(self.difficulty == Difficulty.INTERMEDIATE)
         low = 0 if self.difficulty == Difficulty.ADVANCED else -10000
         return [f"{minimum} \u2264 nums.length \u2264 128", f"{low} \u2264 nums[i] \u2264 10000"]
+
+    @property
+    def hidden_count(self):
+        return len(self.checks) + 7 + 28
 
     def hidden(self, question_id):
         rng = Random(str(question_id))
@@ -52,7 +58,8 @@ class Problem:
                 row *= 2
                 row.insert(rng.randrange(len(row)+1), -10000)
             edges.append(row)
-        rows.extend((row, solve(row)) for row in edges)
+        evaluate = self.reference or solve
+        rows.extend((row, evaluate(row)) for row in edges)
         rng.shuffle(rows)
         return rows
 
@@ -87,6 +94,107 @@ PROBLEMS = {
         "Use two pointers with running left and right maxima for O(n) time and O(1) auxiliary space.",
     ),
 }
+
+
+def _increasing(a):
+    lengths = []
+    for i, x in enumerate(a):
+        lengths.append(1 + max((lengths[j] for j in range(i) if a[j] < x), default=0))
+    return max(lengths, default=0)
+
+
+def _rectangle(a):
+    best = 0
+    for i, height in enumerate(a):
+        for j in range(i, len(a)):
+            height = min(height, a[j])
+            best = max(best, height * (j-i+1))
+    return best
+
+
+def _merge_cost(a):
+    # Repeatedly merge the two smallest weights.
+    weights = sorted(a)
+    total = 0
+    while len(weights) > 1:
+        cost = weights.pop(0) + weights.pop(0)
+        total += cost
+        weights.append(cost)
+        weights.sort()
+    return total
+
+
+def _extra(title, level, description, examples, hints, optimization, reference):
+    rows = {
+        Difficulty.BEGINNER: [[], [0], [-1,0,1], [9,9], [4,3,2,1]],
+        Difficulty.INTERMEDIATE: [[0], [-1], [1,1], [-2,0,2], [3,-1,3,-1]],
+        Difficulty.ADVANCED: [[], [0], [5], [4,4], [2,1,2]],
+    }[level]
+    return Problem(title, level, description, examples, [(a, reference(a)) for a in rows],
+                   hints, optimization, reference)
+
+
+PROBLEMS.update({
+    "distinct-v1": _extra(
+        "Distinct readings", Difficulty.BEGINNER,
+        "Return the number of different integers in nums. An empty array has zero distinct values.",
+        [([3,1,3,2], 3), ([-2,-2], 1)],
+        ["Repeated values count once.", "Store values in a set."],
+        "Use a set for expected O(n) time and O(k) space.", lambda a: len(set(a))),
+    "balance-v1": _extra(
+        "Balance point", Difficulty.BEGINNER,
+        "Return the first zero-based index where the sums strictly to its left and right match. An empty side sums to zero. Return -1 if none exists.",
+        [([1,2,9,3], 2), ([1,2], -1)],
+        ["Find the total first.", "Subtract the current value and left sum to find the right sum."],
+        "Maintain a running left sum for O(n) time and O(1) extra space.",
+        lambda a: next((i for i in range(len(a)) if sum(a[:i]) == sum(a[i+1:])), -1)),
+    "gain-v1": _extra(
+        "Largest later gain", Difficulty.BEGINNER,
+        "Return the largest positive increase from an earlier reading to a later one. Return zero if no increase exists.",
+        [([8,2,5,1,3], 3), ([4,2,1], 0)],
+        ["Choose the earlier reading first.", "Keep the smallest reading seen so far."],
+        "Track the minimum and best gain in O(n) time and O(1) space.",
+        lambda a: max([0] + [y-x for i,x in enumerate(a) for y in a[i+1:]])),
+    "zero-v1": _extra(
+        "Zero-sum windows", Difficulty.INTERMEDIATE,
+        "Count nonempty contiguous subarrays whose sum equals zero. Overlapping windows count separately.",
+        [([1,-1,0], 3), ([0,0], 3)],
+        ["Equal prefix sums enclose a zero sum.", "Count earlier occurrences of each prefix, starting with zero."],
+        "Use prefix frequencies for expected O(n) time and O(n) space.",
+        lambda a: sum(sum(a[i:j]) == 0 for i in range(len(a)) for j in range(i+1,len(a)+1))),
+    "window-v1": _extra(
+        "Longest distinct window", Difficulty.INTERMEDIATE,
+        "Return the maximum length of a contiguous subarray containing no repeated integer.",
+        [([1,2,1,3], 3), ([4,4,4], 1)],
+        ["Grow a window from the right.", "Move its left edge past the previous occurrence of each duplicate."],
+        "Track last positions in a sliding window for expected O(n) time and O(n) space.",
+        lambda a: max(j-i for i in range(len(a)) for j in range(i+1,len(a)+1) if len(set(a[i:j])) == j-i)),
+    "pair-v1": _extra(
+        "Opposite pairs", Difficulty.INTERMEDIATE,
+        "Count pairs of indices i < j where nums[i] + nums[j] equals zero. Count different indices separately.",
+        [([2,2,-2,0,0], 3), ([1,2,3], 0)],
+        ["Each value needs its opposite.", "Count earlier opposites before recording the current value."],
+        "Use a frequency map for expected O(n) time and O(n) space.",
+        lambda a: sum(a[:i].count(-x) for i,x in enumerate(a))),
+    "lis-v1": _extra(
+        "Increasing subsequence", Difficulty.ADVANCED,
+        "Return the length of the longest strictly increasing subsequence. You may skip elements without reordering them. Return zero for an empty input.",
+        [([5,1,3,2,4], 3), ([2,2], 1)],
+        ["Track the smallest tail for each length.", "Binary search for the first tail at least as large as each value."],
+        "Binary search the tails array for O(n log n) time and O(n) space.", _increasing),
+    "area-v1": _extra(
+        "Largest skyline rectangle", Difficulty.ADVANCED,
+        "Each value is the height of a unit-width bar. Return the largest rectangle area under contiguous bars, or zero for no bars.",
+        [([2,1,5,6,2,3], 10), ([2,2], 4)],
+        ["Find how far each height extends.", "Use a stack of increasing heights and flush it at the end."],
+        "Use a monotonic stack for O(n) time and O(n) space.", _rectangle),
+    "merge-v1": _extra(
+        "Minimum merge cost", Difficulty.ADVANCED,
+        "Merge any two files at a cost equal to their combined size, replacing them with their sum. Return the minimum total cost to leave one file. Zero or one file costs zero.",
+        [([4,3,2,6], 29), ([5,1], 6)],
+        ["Early merges contribute repeatedly.", "Select the two smallest remaining files each time."],
+        "Use a min heap for O(n log n) time and O(n) space.", _merge_cost),
+})
 
 
 def problem_for(key: str) -> Problem:

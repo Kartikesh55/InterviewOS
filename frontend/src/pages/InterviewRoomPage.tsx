@@ -122,6 +122,7 @@ export function InterviewRoomPage() {
         ...currentInterview,
         currentQuestionOrder: currentQuestion.questionOrder,
       })
+      setSolution(null)
       setQuestion(currentQuestion)
       setAnswer(savedAnswer)
       setAnswerText(savedAnswer?.candidateAnswer ?? '')
@@ -219,6 +220,7 @@ export function InterviewRoomPage() {
     setError(null)
     try {
       const nextQuestion = await advanceToNextQuestion(interviewId)
+      setSolution(null)
       setQuestion(nextQuestion)
       setInterview((current) =>
         current ? { ...current, currentQuestionOrder: nextQuestion.questionOrder } : current
@@ -255,7 +257,7 @@ export function InterviewRoomPage() {
 
   const isBusy = action !== 'idle'
   const hasNextQuestion =
-    !codingSession && question !== null && interview !== null && question.questionOrder < interview.numberOfQuestions
+    (!codingSession || !!coding) && question !== null && interview !== null && question.questionOrder < interview.numberOfQuestions
 
   if (!isValidUuid(interviewId)) {
     return (
@@ -324,7 +326,10 @@ export function InterviewRoomPage() {
   return (
     <div className={coding && !answer ? "space-y-4" : "mx-auto max-w-4xl space-y-6"}>
       {coding && !answer ? (
-        <Link to="/coding" className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-indigo-300"><ArrowLeft size={16}/>All coding problems</Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link to="/coding" className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-indigo-300"><ArrowLeft size={16}/>Live coding</Link>
+        <span className="text-sm font-semibold text-indigo-300">Question {question.questionOrder} of {interview.numberOfQuestions}</span>
+        </div>
       ) : (
       <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
@@ -339,7 +344,7 @@ export function InterviewRoomPage() {
           <p className="text-sm text-zinc-400">
             {interview.targetRole}
             <span className="mx-2 text-zinc-700">/</span>
-            <span className="text-zinc-300">{formatDifficulty(interview.difficulty)}</span>
+            <span className="text-zinc-300">{coding && interview.numberOfQuestions === 3 ? ['Beginner', 'Intermediate', 'Advanced'][question.questionOrder - 1] : formatDifficulty(interview.difficulty)}</span>
           </p>
         </div>
         <span className="inline-flex w-fit items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-300">
@@ -353,7 +358,7 @@ export function InterviewRoomPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              {coding ? 'Coding challenge' : <>Question {question.questionOrder} of {interview.numberOfQuestions}</>}
+              {coding ? 'Coding challenge ' + question.questionOrder + ' of ' + interview.numberOfQuestions : <>Question {question.questionOrder} of {interview.numberOfQuestions}</>}
             </p>
             <div className="mt-2 h-1.5 w-48 max-w-full overflow-hidden rounded-full bg-zinc-800">
               <div

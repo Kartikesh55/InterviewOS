@@ -731,9 +731,12 @@ def test_generated_cases_match_independent_solutions():
     from app.services.problems import PROBLEMS
 
     for key, problem in PROBLEMS.items():
-        for nums, expected in problem.hidden("regression"):
+        for nums, expected in problem.examples + problem.hidden("regression"):
             assert len(nums) <= 128
             assert all(-10000 <= x <= 10000 for x in nums)
+            if problem.reference:
+                assert expected == problem.reference(nums)
+                continue
             if key == "unique-v1":
                 counts = Counter(nums)
                 actual = next((i for i, x in enumerate(nums) if counts[x] == 1), -1)
@@ -754,3 +757,29 @@ def test_generated_cases_match_independent_solutions():
                     level = max(level, h)
                     actual += level - h
             assert actual == expected
+
+
+def test_progressive_coding_round(client, monkeypatch):
+    from app.services import code_review
+    from app.services.problems import PROBLEMS
+    monkeypatch.setattr(code_review, "review", lambda *_: "Feedback")
+    seen = set()
+    for _ in range(3):
+        response = client.post("/api/coding/start")
+        assert response.status_code == 201
+        base = "/api/interviews/" + response.json()["id"]
+        questions = client.get(base).json()["questions"]
+        keys = [q["codingKey"] for q in questions]
+        assert [PROBLEMS[k].difficulty.name for k in keys] == ["BEGINNER", "INTERMEDIATE", "ADVANCED"]
+        assert seen.isdisjoint(keys)
+        seen.update(keys)
+    for i, q in enumerate(questions):
+        assert client.get(base + "/current-question").json()["id"] == q["id"]
+        problem = PROBLEMS[q["codingKey"]]
+        outputs = [v for _,v in problem.examples + problem.hidden(q["id"])]
+        answer = client.post(base + "/questions/" + q["id"] + "/answers",
+                             json={"candidateAnswer": "javascript\\nfunction solve(){return 0}", "testOutputs": outputs})
+        assert answer.json()["overallScore"] == 10
+        if i < 2:
+            assert client.post(base + "/next-question").json()["id"] == questions[i+1]["id"]
+    assert client.post(base + "/complete").status_code == 200

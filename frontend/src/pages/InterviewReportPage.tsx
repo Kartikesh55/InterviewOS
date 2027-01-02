@@ -82,7 +82,7 @@ export function InterviewReportPage() {
         </p>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-100">{report.targetRole}</h1>
         <p className="text-sm text-zinc-400">
-          {formatDifficulty(report.difficulty)} · {report.status.replaceAll('_', ' ')} ·{' '}
+          {report.targetRole === 'Live coding - progressive round' ? 'Mixed' : formatDifficulty(report.difficulty)} · {report.status.replaceAll('_', ' ')} ·{' '}
           {report.questions.length} questions
         </p>
       </header>
