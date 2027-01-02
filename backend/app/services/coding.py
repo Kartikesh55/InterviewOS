@@ -16,18 +16,13 @@ def start_coding(session: Session, key: str):
     with session.begin():
         interview = Interview(
             target_role=f"Live coding · {problem.title}",
-            difficulty=problem.difficulty, number_of_questions=2,
+            difficulty=problem.difficulty, number_of_questions=1,
             status=InterviewStatus.IN_PROGRESS, current_question_order=1,
         )
-        for index, (prompt, rubric) in enumerate([
-            (problem.prompt, ["Algorithm correctness and test evidence", "Boundary cases",
-                              "Time complexity justification", "Auxiliary space complexity justification"]),
-            (problem.discussion, ["Reasoning and correctness", "Implementation trade-offs"]),
-        ], start=1):
-            interview.questions.append(InterviewQuestion(
-                question_text=prompt, question_order=index, source=QuestionSource.GENERATED,
-                criteria=[QuestionCriterion(criterion_order=i, criterion=c) for i, c in enumerate(rubric)],
-            ))
+        interview.questions.append(InterviewQuestion(
+            question_text=problem.prompt, question_order=1, source=QuestionSource.GENERATED,
+            criteria=[QuestionCriterion(criterion_order=0, criterion="Pass all test cases")],
+        ))
         session.add(interview)
         session.flush()
         return interview_response(interview)

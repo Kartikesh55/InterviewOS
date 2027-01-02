@@ -420,16 +420,18 @@ npm run lint
 
 Open **Coding** and pick First unique number, Best contiguous sum, or
 Trapped rainwater. Each session has a 30-minute practice target, two hints,
-a JavaScript or TypeScript editor and a follow-up discussion. Code drafts
-survive a reload in the same tab via session storage. Run tests after edits,
-explain your approach and complexity, then submit for AI feedback. The
-configured provider receives the solution and explanation. Never include secrets.
+and a code-only submission. Run tests after editing. The fraction of passing
+cases determines the score. The AI provider sees the code and suggests
+efficiency improvements separately from grading. A reference strategy is
+shown if the provider is unavailable. Drafts survive reloads in the same tab.
 
-Monaco loads on demand. Each case runs inside a fresh QuickJS WebAssembly
-context in a browser worker with no host bridges. The runner limits source
-length, memory, stack and execution time. TypeScript is transpiled without
-type checking. Only synchronous integer-returning solve(nums) functions are
-supported. The API compares practice outputs against expected answers.
+JavaScript and TypeScript run locally in a QuickJS WebAssembly worker with
+execution and memory limits. TypeScript is transpiled without type checking.
+Java, C, C++, Python, Go, Rust and Ruby use Wandbox with explicit opt-in.
+The API sends a generated harness, source and inputs to the public compiler
+with save disabled. Never submit secrets. Availability depends on Wandbox.
+Return one integer per solve call without printing output.
+
 Hidden inputs reach the browser and a modified client could misreport results.
 These scores are for practice, not proctored assessment. Preserve existing
 versioned prompts when adding problems so saved sessions remain readable.

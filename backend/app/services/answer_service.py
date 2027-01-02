@@ -41,6 +41,8 @@ from app.schemas.answer import InterviewAnswerResponse
 from app.schemas.evaluation import AnswerEvaluationResponse
 from app.schemas.interview import InterviewReportResponse, InterviewQuestionReportResponse
 from app.schemas.question import InterviewQuestionResponse
+from app.services import code_review
+from app.services.problems import PROBLEMS, coding_key
 from app.services.mapping import answer_response, interview_response, question_response
 
 
@@ -62,6 +64,7 @@ def submit_answer(
     interview_id: UUID,
     question_id: UUID,
     candidate_answer: str | None,
+    test_outputs: list[int | None] | None = None,
 ) -> InterviewAnswerResponse:
     """None retries a saved failed answer without accepting replacement text."""
     if candidate_answer is not None and not candidate_answer.strip():
@@ -104,6 +107,16 @@ def submit_answer(
         if not criteria:
             raise LifecycleConflict("The current question has no evaluation criteria")
 
+        key = coding_key(question.question_text)
+        if key and candidate_answer is not None:
+            problem = PROBLEMS[key]
+            expected = [value for _, value in problem.examples + problem.checks]
+            if test_outputs is None or len(test_outputs) != len(expected):
+                raise LifecycleConflict("Run all tests before submitting")
+            passed = sum(a == b for a, b in zip(test_outputs, expected))
+            score = round(10 * passed / len(expected), 2)
+            candidate_answer = f"{passed}/{len(expected)} tests passed\n{candidate_answer}"
+
         if answer is None:
             answer = InterviewAnswer(
                 candidate_answer=candidate_answer,
@@ -120,6 +133,17 @@ def submit_answer(
             difficulty=interview.difficulty.value,
             criteria=criteria,
         )
+
+    if key and candidate_answer is not None:
+        feedback = code_review.review(problem, pending.candidate_answer)
+        with session.begin():
+            saved = session.get(InterviewAnswer, pending.answer_id)
+            saved.overall_score = score
+            saved.technical_accuracy = score
+            saved.feedback = feedback
+            saved.evaluation_status = EvaluationStatus.COMPLETED
+            session.flush()
+            return answer_response(saved)
 
     try:
         graph_result = evaluation_graph.invoke(

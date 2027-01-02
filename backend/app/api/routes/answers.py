@@ -30,6 +30,7 @@ def submit_answer(
         interview_id,
         question_id,
         request.candidate_answer,
+        request.test_outputs,
     )
 
 

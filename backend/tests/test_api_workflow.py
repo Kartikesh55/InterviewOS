@@ -663,12 +663,58 @@ def test_coding_session_and_hidden_results(client):
         session = client.post(base + "/start").json()
         assert session["status"] == "IN_PROGRESS"
         questions = client.get("/api/interviews/" + session["id"]).json()["questions"]
-        assert len(questions) == 2 and questions[0]["questionText"] == item["prompt"]
+        assert len(questions) == 1 and questions[0]["questionText"] == item["prompt"]
         assert questions[0]["codingKey"] == item["key"]
-        assert questions[1]["codingKey"] is None
         assert len(client.get(base + "/inputs").json()) == item["hiddenCount"]
     url = "/api/coding/unique-v1/check"
     assert client.post(url, json={"outputs": [-1, 0, 1, 0, -1]}).json()["passed"] == 5
     assert client.post(url, json={"outputs": [0] * 5}).json()["passed"] == 2
     assert client.post(url, json={"outputs": [False]}).status_code == 400
     assert client.post("/api/coding/unknown/start").status_code == 404
+
+
+def test_code_only_score_and_advice(client, monkeypatch):
+    from app.services import code_review
+    monkeypatch.setattr(code_review, "review", lambda *_: "Use a frequency map for O(n) time.")
+    data = client.post("/api/coding/unique-v1/start").json()
+    base = "/api/interviews/" + data["id"]
+    question = client.get(base + "/current-question").json()
+    url = base + "/questions/" + question["id"] + "/answers"
+    body = {"candidateAnswer": "python\ndef solve(nums): return next((i for i,x in enumerate(nums) if nums.count(x)==1), -1)"}
+    assert client.post(url, json=body).status_code == 409
+    body["testOutputs"] = [2, -1, -1, 0, 1, 0, -1]
+    result = client.post(url, json=body).json()
+    assert result["overallScore"] == 10 and "O(n)" in result["feedback"]
+    assert client.post(base + "/complete").status_code == 200
+
+
+def test_remote_execution_requires_consent_and_known_language(client, monkeypatch):
+    from app.api.routes import coding
+    calls = []
+    def fake_run(language, code, cases):
+        calls.append(language)
+        return {"outputs": [len(row) for row in cases]}
+    monkeypatch.setattr(coding, "run_remote", fake_run)
+    base = "/api/coding/unique-v1/run"
+    body = {"language": "java", "code": "example"}
+    assert client.post(base, json=body).status_code == 400
+    assert client.post(base, json={**body, "allow_remote": True, "language": "other"}).status_code == 400
+    assert not calls
+    assert client.post(base, json={**body, "allow_remote": True}).json()["outputs"][:2] == [4, 2]
+    assert calls == ["java"]
+
+
+def test_coding_grade_survives_provider_failure(client, monkeypatch):
+    from app.services import code_review
+    def offline():
+        raise RuntimeError("offline")
+    monkeypatch.setattr(code_review, "get_chat_model", offline)
+    session = client.post("/api/coding/peak-v1/start").json()
+    base = "/api/interviews/" + session["id"]
+    question = client.get(base + "/current-question").json()
+    result = client.post(base + "/questions/" + question["id"] + "/answers",
+                         json={"candidateAnswer": "javascript\nfunction solve(){return 0}",
+                               "testOutputs": [0]*7}).json()
+    assert result["overallScore"] == 1.43
+    assert "O(1)" in result["feedback"]
+    assert result["evaluationStatus"] == "COMPLETED"

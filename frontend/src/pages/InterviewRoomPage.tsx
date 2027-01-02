@@ -1,3 +1,4 @@
+import type { Solution } from '../services/coding'
 import { CodingTask } from '../components/CodingTask'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InterviewVoice } from '../components/InterviewVoice'
@@ -62,7 +63,8 @@ export function InterviewRoomPage() {
   const [answer, setAnswer] = useState<InterviewAnswerResponse | null>(null)
   const [answerText, setAnswerText] = useState('')
   const coding = question?.codingKey
-  const [solution, setSolution] = useState('')
+  const codingSession = !!interview?.questions[0]?.codingKey
+  const [solution, setSolution] = useState<Solution | null>(null)
   const [dictating, setDictating] = useState(false)
   const [action, setAction] = useState<RoomAction>('loading')
   const [error, setError] = useState<string | null>(null)
@@ -164,7 +166,7 @@ export function InterviewRoomPage() {
     if (!interviewId || !question || action !== 'idle' || answer || submissionUncertain || dictating) return
 
     if (coding && !solution) return
-    if (!answerText.trim()) {
+    if (!coding && !answerText.trim()) {
       setAnswerError('Write an answer before submitting.')
       return
     }
@@ -174,7 +176,8 @@ export function InterviewRoomPage() {
     setAction('submitting')
     try {
       const savedAnswer = await submitAnswer(interviewId, question.id, {
-        candidateAnswer: coding ? solution + '\nExplanation: ' + answerText : answerText,
+        candidateAnswer: coding && solution ? solution.text : answerText,
+        testOutputs: coding ? solution?.outputs : undefined,
       })
       setAnswer(savedAnswer)
       setAnswerText(savedAnswer.candidateAnswer)
@@ -233,7 +236,7 @@ export function InterviewRoomPage() {
   }
 
   async function handleComplete() {
-    if (!interviewId || action !== 'idle' || answer?.evaluationStatus !== 'COMPLETED') {
+    if (!interviewId || action !== 'idle' || (answer?.evaluationStatus !== 'COMPLETED' && !(codingSession && !coding))) {
       return
     }
     setAction('completing')
@@ -252,7 +255,7 @@ export function InterviewRoomPage() {
 
   const isBusy = action !== 'idle'
   const hasNextQuestion =
-    question !== null && interview !== null && question.questionOrder < interview.numberOfQuestions
+    !codingSession && question !== null && interview !== null && question.questionOrder < interview.numberOfQuestions
 
   if (!isValidUuid(interviewId)) {
     return (
@@ -346,7 +349,7 @@ export function InterviewRoomPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              Question {question.questionOrder} of {interview.numberOfQuestions}
+              {coding ? 'Coding challenge' : <>Question {question.questionOrder} of {interview.numberOfQuestions}</>}
             </p>
             <div className="mt-2 h-1.5 w-48 max-w-full overflow-hidden rounded-full bg-zinc-800">
               <div
@@ -378,13 +381,16 @@ export function InterviewRoomPage() {
           </p>
         </div>
 
-        {answer ? (
+        {codingSession && !coding && !answer ? (
+          <button type="button" className={primaryButtonClass} disabled={isBusy} onClick={handleComplete}>Finish coding interview</button>
+        ) : answer ? (
           <EvaluationResult answer={answer} />
         ) : (
           <form onSubmit={handleSubmitAnswer} className="space-y-3">
             {coding && <CodingTask key={question.id} draftKey={'coding-' + question.id}
               problemKey={coding} start={interview.createdAt} disabled={isBusy || submissionUncertain}
               onReady={setSolution} />}
+            {!coding && <>
             <InterviewVoice
               key={question.id}
               question={question.questionText}
@@ -396,7 +402,7 @@ export function InterviewRoomPage() {
               }}
             />
             <label htmlFor="candidate-answer" className="block text-sm font-semibold text-zinc-200">
-              {coding ? 'Approach and complexity' : 'Your answer'}
+              Your answer
             </label>
             <textarea
               id="candidate-answer"
@@ -406,12 +412,13 @@ export function InterviewRoomPage() {
                 if (answerError) setAnswerError(null)
               }}
               disabled={isBusy || submissionUncertain}
-              rows={coding ? 4 : 9}
+              rows={9}
               placeholder="Explain your approach, key decisions, and trade-offs..."
               aria-invalid={answerError !== null}
               aria-describedby={answerError ? 'answer-error' : 'answer-hint'}
               className="w-full resize-y rounded-xl border border-zinc-700/70 bg-zinc-950/70 px-4 py-3 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-60"
             />
+            </>}
             {answerError && (
               <p id="answer-error" role="alert" className="text-xs text-rose-400">
                 {answerError}
@@ -419,7 +426,7 @@ export function InterviewRoomPage() {
             )}
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <p id="answer-hint" className="text-xs text-zinc-500">
-                Your evaluation is based on the answer you submit. Take your time.
+                {coding ? 'No written explanation required.' : 'Your evaluation is based on the answer you submit. Take your time.'}
               </p>
               <button
                 type="submit"
@@ -435,7 +442,7 @@ export function InterviewRoomPage() {
                   ? 'Submitting answer...'
                   : action === 'loading'
                     ? 'Checking saved answer...'
-                    : 'Submit answer'}
+                    : coding ? 'Submit code' : 'Submit answer'}
               </button>
             </div>
             {submissionUncertain && (
@@ -548,7 +555,7 @@ function EvaluationResult({ answer }: { answer: InterviewAnswerResponse }) {
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {SCORE_DIMENSIONS.map(({ key, label }) => {
+          {SCORE_DIMENSIONS.filter(({key}) => answer[key] !== null).map(({ key, label }) => {
             const score = answer[key]
             return (
               <div key={key} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">

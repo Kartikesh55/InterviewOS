@@ -25,7 +25,7 @@ export function CodingPage() {
   }
   return <div className="space-y-6">
     <h1 className="text-3xl font-bold tracking-tight">Live coding</h1>
-    <p className="max-w-2xl text-sm leading-6 text-zinc-400">Solve a problem in JavaScript or TypeScript, then discuss your approach. Aim for 30 minutes. You can keep working after the timer ends.</p>
+    <p className="max-w-2xl text-sm leading-6 text-zinc-400">Solve a problem in Java, C, C++, Python, Go, Rust, Ruby, JavaScript or TypeScript. Submit code only and get efficiency tips. Aim for 30 minutes. You can keep working after the timer ends.</p>
     {error && <p role="alert" className="text-rose-400">{error}</p>}
     {!items && !error && <p>Loading problems…</p>}
     <div className="grid gap-4 lg:grid-cols-3">

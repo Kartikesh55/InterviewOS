@@ -1,2 +1,8 @@
 declare module 'monaco-editor/languages/definitions/javascript/register.js'
 declare module 'monaco-editor/languages/definitions/typescript/register.js'
+declare module 'monaco-editor/languages/definitions/cpp/register.js'
+declare module 'monaco-editor/languages/definitions/java/register.js'
+declare module 'monaco-editor/languages/definitions/python/register.js'
+declare module 'monaco-editor/languages/definitions/go/register.js'
+declare module 'monaco-editor/languages/definitions/rust/register.js'
+declare module 'monaco-editor/languages/definitions/ruby/register.js'

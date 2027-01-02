@@ -38,14 +38,24 @@ function execute(code: string, language: string, inputs: number[][], signal: Abo
   })
 }
 
-export async function checkSolution(problem: Problem, code: string, language: string, signal: AbortSignal) {
+export interface Solution { text: string; outputs: (number | null)[] }
+
+export async function checkSolution(problem: Problem, code: string, language: string, signal: AbortSignal, consent: boolean) {
   const base = '/api/coding/' + problem.key
-  const hidden = (await api.get<number[][]>(base + '/inputs', { signal })).data
   const n = problem.examples.length
-  const results = await execute(code, language, [...problem.examples.map(([input]) => input), ...hidden], signal)
+  let results: (number | null)[]
+  if (language === 'javascript' || language === 'typescript') {
+    const hidden = (await api.get<number[][]>(base + '/inputs', { signal })).data
+    results = await execute(code, language, [...problem.examples.map(([input]) => input), ...hidden], signal)
+  } else {
+    if (!consent) throw new Error('Approve remote execution before running.')
+    const { data } = await api.post(base + '/run', { code, language, allow_remote: true }, { signal, timeout: 100000 })
+    if (data.error) throw new Error(data.error)
+    results = data.outputs
+  }
   const outputs = results.slice(n)
   const { data } = await api.post<{ passed: number }>(base + '/check', { outputs }, { signal })
   const examples = results.slice(0, n)
   const passed = examples.filter((v, i) => v === problem.examples[i][1]).length
-  return { examples, summary: passed + '/' + n + ' examples · ' + data.passed + '/' + hidden.length + ' hidden tests passed' }
+  return { examples, results, summary: passed + '/' + n + ' examples · ' + data.passed + '/' + problem.hiddenCount + ' hidden tests passed' }
 }

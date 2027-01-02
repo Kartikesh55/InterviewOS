@@ -1,5 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
+import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy.orm import Session
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db_session
 from app.schemas.interview import InterviewResponse
 from app.services.coding import start_coding
+from app.services.compilers import run_remote
 from app.services.problems import PROBLEMS, problem_for
 
 router = APIRouter(prefix="/api/coding", tags=["coding"])
@@ -40,3 +42,19 @@ def check(key: str, request: Results):
     checks = problem_for(key).checks
     return {"passed": sum(value == expected for value, (_, expected)
                           in zip(request.outputs, checks)) if len(request.outputs) == len(checks) else 0}
+
+
+class RunRequest(BaseModel):
+    language: Literal["java", "c", "cpp", "python", "go", "ruby", "rust"]
+    code: str = Field(min_length=1, max_length=20000)
+    allow_remote: Literal[True]
+
+
+@router.post("/{key}/run")
+def run(key: str, request: RunRequest):
+    problem = problem_for(key)
+    cases = [row for row, _ in problem.examples + problem.checks]
+    try:
+        return run_remote(request.language, request.code, cases)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return {"error": "Wandbox is unavailable. Retry later or use local JavaScript or TypeScript."}

@@ -1,4 +1,4 @@
-from app.services.problems import PROBLEMS
+from app.services.problems import PROBLEMS, coding_key
 from app.models.interview import (
     Interview,
     InterviewAnswer,
@@ -24,11 +24,11 @@ def interview_response(interview: Interview) -> InterviewResponse:
 
 
 def question_response(question: InterviewQuestion) -> InterviewQuestionResponse:
+    key = coding_key(question.question_text)
     return InterviewQuestionResponse(
         id=question.id,
-        coding_key=next((key for key, problem in PROBLEMS.items()
-                         if question.question_text == problem.prompt), None),
-        question_text=question.question_text,
+        coding_key=key,
+        question_text=PROBLEMS[key].prompt if key else question.question_text,
         question_order=question.question_order,
         source=question.source,
         evaluation_criteria=[item.criterion for item in question.criteria],

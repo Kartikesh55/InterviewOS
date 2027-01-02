@@ -1,8 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { catalog, checkSolution, type Problem } from '../services/coding'
+import { catalog, checkSolution, type Problem, type Solution } from '../services/coding'
 
 const Editor = lazy(() => import('./CodeEditor'))
 const starters = {
+  java: 'static int solve(int[] nums) {\n    return 0;\n}',
+  c: 'int solve(int nums[], int n) {\n    return 0;\n}',
+  cpp: 'int solve(vector<int>& nums) {\n    return 0;\n}',
+  python: 'def solve(nums):\n    return 0',
+  go: 'func solve(nums []int) int {\n    return 0\n}',
+  rust: 'fn solve(nums: Vec<i32>) -> i32 {\n    0\n}',
+  ruby: 'def solve(nums)\n  0\nend',
   javascript: 'function solve(nums) {\n  // Write your solution here\n  return 0\n}',
   typescript: 'function solve(nums: number[]): number {\n  // Write your solution here\n  return 0\n}',
 }
@@ -21,13 +28,15 @@ function Timer({ start }: { start: string }) {
 }
 
 export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
-  problemKey: string; start: string; draftKey: string; disabled: boolean; onReady: (value: string) => void
+  problemKey: string; start: string; draftKey: string; disabled: boolean; onReady: (value: Solution | null) => void
 }) {
   const [problem, setProblem] = useState<Problem>()
   const [draft, setDraft] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey) || 'null') ?? {} } catch { return {} }
   })
-  const language: Language = draft.language === 'typescript' ? 'typescript' : 'javascript'
+  const language: Language = Object.hasOwn(starters, draft.language) ? draft.language : 'javascript'
+  const remote = language !== 'javascript' && language !== 'typescript'
+  const [consent, setConsent] = useState(false)
   const code: string = draft[language] ?? starters[language]
   const hints: number = draft.hints ?? 0
   const [running, setRunning] = useState(false)
@@ -51,7 +60,7 @@ export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
     controller.current?.abort()
     setRunning(false)
     setResults(undefined)
-    onReady('')
+    onReady(null)
     if (problem) setError('')
   }
 
@@ -60,14 +69,14 @@ export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
     setError('')
     setRunning(true)
     setResults(undefined)
-    onReady('')
+    onReady(null)
     const request = new AbortController()
     controller.current = request
     try {
-      const result = await checkSolution(problem, code, language, request.signal)
+      const result = await checkSolution(problem, code, language, request.signal, consent)
       if (request.signal.aborted) return
       setResults(result)
-      onReady([language, code, 'Practice results: ' + result.summary, 'Hints used: ' + hints].join('\n'))
+      onReady({ text: [language, code, 'Hints used: ' + hints].join('\n'), outputs: result.results })
     } catch (e) {
       if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'Execution failed.')
     } finally {
@@ -77,7 +86,10 @@ export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <select aria-label="Programming language" className={button + ' bg-zinc-900'} value={language} disabled={disabled || running}
-        onChange={e => update({language: e.target.value})}>
+        onChange={e => { setConsent(false); update({language: e.target.value}) }}>
+        <option value="java">Java</option><option value="c">C</option><option value="cpp">C++</option>
+        <option value="python">Python</option><option value="go">Go</option>
+        <option value="rust">Rust</option><option value="ruby">Ruby</option>
         <option value="javascript">JavaScript</option><option value="typescript">TypeScript</option>
       </select>
       <Timer start={start}/>
@@ -90,8 +102,12 @@ export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
         <Editor language={language} value={code} disabled={disabled || running} change={value => update({ [language]: value })}/>
       </Suspense>
     </div>
+    {remote && <label className="flex gap-2 text-xs text-zinc-300">
+      <input type="checkbox" checked={consent} disabled={disabled || running} onChange={e => setConsent(e.target.checked)}/>
+      Allow Run tests to send this solution and test inputs to Wandbox for execution. Do not include secrets or private code.
+    </label>}
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" disabled={!problem || running || disabled || !code.trim()} onClick={run}
+      <button type="button" disabled={!problem || running || disabled || !code.trim() || (remote && !consent)} onClick={run}
         className={button + ' font-semibold text-indigo-300'}>{running ? 'Running…' : 'Run tests'}</button>
       <span role="status" className="text-sm text-zinc-300">{results?.summary ?? 'Run your solution before submitting.'}</span>
     </div>
@@ -100,6 +116,6 @@ export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
       solve({JSON.stringify(input)}) → {expected}
       {results && <span className={results.examples[i] === expected ? 'text-emerald-400' : 'text-rose-400'}> · Got {results.examples[i] ?? 'invalid return value'}</span>}
     </p>)}
-    <p className="text-xs leading-relaxed text-zinc-400">Return an integer. TypeScript types are stripped without type checking. Tests run locally. Submitting saves your code and explanation and sends them to the configured AI provider.</p>
+    <p className="text-xs leading-relaxed text-zinc-400">Return an integer from solve. {remote ? 'The runner adds the entry point. Do not print output.' : 'Tests run locally without type checking.'} Submit sends code to the AI interviewer for efficiency suggestions. Only tests count toward your score.</p>
   </div>
 }

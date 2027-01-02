@@ -1,13 +1,14 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, StrictInt, field_validator
 
 from app.models.interview import CriterionStatus, EvaluationStatus
 from app.schemas.common import ApiSchema
 
 
 class SubmitAnswerRequest(ApiSchema):
+    test_outputs: list[StrictInt | None] | None = Field(default=None, max_length=100)
     candidate_answer: str = Field(min_length=1)
 
     @field_validator("candidate_answer")

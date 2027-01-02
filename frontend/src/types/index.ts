@@ -64,6 +64,7 @@ export type CriterionAssessmentStatus =
   | 'MISSING'
 
 export interface SubmitAnswerRequest {
+  testOutputs?: (number | null)[]
   candidateAnswer: string
 }
 
