@@ -1,3 +1,4 @@
+import { CodingPage } from './pages/CodingPage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
@@ -13,6 +14,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<AppLayout />}>
+          <Route path="coding" element={<CodingPage />} />
           <Route index element={<DashboardPage />} />
           <Route path="interviews/new" element={<NewInterviewPage />} />
           <Route

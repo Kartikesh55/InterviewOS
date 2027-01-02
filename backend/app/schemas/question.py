@@ -57,6 +57,7 @@ class QuestionGenerationResponse(ApiSchema):
 
 
 class InterviewQuestionResponse(ApiSchema):
+    coding_key: str | None = None
     id: UUID
     question_text: str
     question_order: int

@@ -111,9 +111,11 @@ export function InterviewReportPage() {
                 key={answer.id}
                 className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4"
               >
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-300">
-                  {answer.candidateAnswer}
-                </p>
+                {question.codingKey ? (
+                  <pre className="whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300">{answer.candidateAnswer}</pre>
+                ) : (
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300">{answer.candidateAnswer}</p>
+                )}
                 <div className="flex flex-wrap items-center gap-3 border-t border-zinc-800 pt-3">
                   <span className="text-xs text-zinc-500">
                     Evaluation: <span className="font-medium text-zinc-300">{answer.evaluationStatus}</span>

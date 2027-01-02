@@ -66,3 +66,5 @@ main :is(.bg-zinc-900\/60,.bg-zinc-900\/50) {
 }
 
 @media(max-width:369px){.workspace-link{font-size:10px;padding-inline:3px}}
+
+@media(max-width:420px){.workspace-link{padding-inline:2px;font-size:10px;letter-spacing:-.02em}}

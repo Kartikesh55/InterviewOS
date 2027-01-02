@@ -43,6 +43,7 @@ export interface InterviewResponse {
 }
 
 export interface InterviewQuestionResponse {
+  codingKey?: string | null
   id: string
   questionText: string
   questionOrder: number

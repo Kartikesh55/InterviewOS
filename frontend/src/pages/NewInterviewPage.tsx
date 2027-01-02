@@ -1,6 +1,6 @@
 import { ResumeInput } from '../components/ResumeInput'
 import React, { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Briefcase,
   ChevronDown,
@@ -203,7 +203,7 @@ export const NewInterviewPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Form Card */}
+      <Link to="/coding" className="block rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-sm font-semibold text-indigo-300">Practice live coding instead →</Link>
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
 
         {/* ── Target Role ─────────────────────────────────────────────────────── */}

@@ -1,3 +1,4 @@
+import { CodingTask } from '../components/CodingTask'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InterviewVoice } from '../components/InterviewVoice'
 import type { FormEvent, ReactNode } from 'react'
@@ -60,6 +61,8 @@ export function InterviewRoomPage() {
   const [question, setQuestion] = useState<InterviewQuestionResponse | null>(null)
   const [answer, setAnswer] = useState<InterviewAnswerResponse | null>(null)
   const [answerText, setAnswerText] = useState('')
+  const coding = question?.codingKey
+  const [solution, setSolution] = useState('')
   const [dictating, setDictating] = useState(false)
   const [action, setAction] = useState<RoomAction>('loading')
   const [error, setError] = useState<string | null>(null)
@@ -160,6 +163,7 @@ export function InterviewRoomPage() {
     event.preventDefault()
     if (!interviewId || !question || action !== 'idle' || answer || submissionUncertain || dictating) return
 
+    if (coding && !solution) return
     if (!answerText.trim()) {
       setAnswerError('Write an answer before submitting.')
       return
@@ -170,7 +174,7 @@ export function InterviewRoomPage() {
     setAction('submitting')
     try {
       const savedAnswer = await submitAnswer(interviewId, question.id, {
-        candidateAnswer: answerText,
+        candidateAnswer: coding ? solution + '\nExplanation: ' + answerText : answerText,
       })
       setAnswer(savedAnswer)
       setAnswerText(savedAnswer.candidateAnswer)
@@ -364,7 +368,7 @@ export function InterviewRoomPage() {
             }`}
           >
             {question.source === 'FOLLOW_UP' && <Sparkles className="h-3 w-3" />}
-            {question.source === 'FOLLOW_UP' ? 'Adaptive follow-up' : 'Generated question'}
+            {coding ? 'Coding problem' : question.source === 'FOLLOW_UP' ? 'Adaptive follow-up' : 'Discussion question'}
           </span>
         </div>
 
@@ -378,6 +382,9 @@ export function InterviewRoomPage() {
           <EvaluationResult answer={answer} />
         ) : (
           <form onSubmit={handleSubmitAnswer} className="space-y-3">
+            {coding && <CodingTask key={question.id} draftKey={'coding-' + question.id}
+              problemKey={coding} start={interview.createdAt} disabled={isBusy || submissionUncertain}
+              onReady={setSolution} />}
             <InterviewVoice
               key={question.id}
               question={question.questionText}
@@ -389,7 +396,7 @@ export function InterviewRoomPage() {
               }}
             />
             <label htmlFor="candidate-answer" className="block text-sm font-semibold text-zinc-200">
-              Your answer
+              {coding ? 'Approach and complexity' : 'Your answer'}
             </label>
             <textarea
               id="candidate-answer"
@@ -399,7 +406,7 @@ export function InterviewRoomPage() {
                 if (answerError) setAnswerError(null)
               }}
               disabled={isBusy || submissionUncertain}
-              rows={9}
+              rows={coding ? 4 : 9}
               placeholder="Explain your approach, key decisions, and trade-offs..."
               aria-invalid={answerError !== null}
               aria-describedby={answerError ? 'answer-error' : 'answer-hint'}
@@ -416,7 +423,7 @@ export function InterviewRoomPage() {
               </p>
               <button
                 type="submit"
-                disabled={isBusy || submissionUncertain || dictating}
+                disabled={(!!coding && !solution) || isBusy || submissionUncertain || dictating}
                 className={primaryButtonClass}
               >
                 {action === 'submitting' || action === 'loading' ? (

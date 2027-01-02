@@ -652,3 +652,23 @@ def test_optional_resume_context(client, monkeypatch):
     assert client.post(url).json() == result.json()
     assert len(graph.calls) == 1
     assert "Redis" not in client.get(url.removesuffix("/questions")).text
+
+
+def test_coding_session_and_hidden_results(client):
+    catalog = client.get("/api/coding").json()
+    assert len(catalog) >= 3
+    for item in catalog:
+        assert "checks" not in item
+        base = "/api/coding/" + item["key"]
+        session = client.post(base + "/start").json()
+        assert session["status"] == "IN_PROGRESS"
+        questions = client.get("/api/interviews/" + session["id"]).json()["questions"]
+        assert len(questions) == 2 and questions[0]["questionText"] == item["prompt"]
+        assert questions[0]["codingKey"] == item["key"]
+        assert questions[1]["codingKey"] is None
+        assert len(client.get(base + "/inputs").json()) == item["hiddenCount"]
+    url = "/api/coding/unique-v1/check"
+    assert client.post(url, json={"outputs": [-1, 0, 1, 0, -1]}).json()["passed"] == 5
+    assert client.post(url, json={"outputs": [0] * 5}).json()["passed"] == 2
+    assert client.post(url, json={"outputs": [False]}).status_code == 400
+    assert client.post("/api/coding/unknown/start").status_code == 404

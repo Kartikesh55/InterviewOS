@@ -23,7 +23,7 @@ if not application_logger.handlers:
     application_logger.addHandler(application_handler)
 application_logger.propagate = False
 
-from app.api.routes import ai, answers, health, interviews, questions
+from app.api.routes import ai, answers, coding, health, interviews, questions
 from app.core.config import get_settings
 from app.core.exceptions import InterviewOSException
 from app.schemas.common import ErrorResponse
@@ -55,6 +55,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(coding.router)
 app.include_router(health.router)
 app.include_router(interviews.router)
 app.include_router(questions.router)

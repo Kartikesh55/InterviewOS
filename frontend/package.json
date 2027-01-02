@@ -7,17 +7,21 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --experimental-strip-types --test tests/voice.test.mjs",
+    "test": "node --experimental-strip-types --test tests/voice.test.mjs tests/runner.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
     "@tailwindcss/vite": "^4.3.4",
     "axios": "^1.21.0",
     "lucide-react": "^1.68.0",
+    "monaco-editor": "^0.58.0",
     "pdfjs-dist": "^6.5.438",
+    "quickjs-emscripten": "^0.32.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",
+    "sucrase": "^3.35.1",
     "tailwindcss": "^4.3.4"
   },
   "devDependencies": {

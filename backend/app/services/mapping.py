@@ -1,3 +1,4 @@
+from app.services.problems import PROBLEMS
 from app.models.interview import (
     Interview,
     InterviewAnswer,
@@ -25,6 +26,8 @@ def interview_response(interview: Interview) -> InterviewResponse:
 def question_response(question: InterviewQuestion) -> InterviewQuestionResponse:
     return InterviewQuestionResponse(
         id=question.id,
+        coding_key=next((key for key, problem in PROBLEMS.items()
+                         if question.question_text == problem.prompt), None),
         question_text=question.question_text,
         question_order=question.question_order,
         source=question.source,
