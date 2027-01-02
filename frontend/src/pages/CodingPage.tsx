@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ProblemExamples } from '../components/ProblemExamples'
 import { CodeXml, ArrowRight } from 'lucide-react'
 import { catalog, type Problem } from '../services/coding'
 import api from '../services/api'
@@ -33,6 +34,7 @@ export function CodingPage() {
         <div className="flex justify-between text-indigo-300 text-xs font-semibold"><CodeXml/>{item.difficulty}</div>
         <h2 className="font-bold text-lg">{item.title}</h2>
         <p className="flex-1 text-sm leading-6 text-zinc-400">{item.prompt.slice(item.title.length + 2)}</p>
+        <ProblemExamples examples={item.examples.slice(0, 1)} />
         <button disabled={busy} onClick={() => start(item.key)} className="flex items-center justify-between rounded-xl bg-indigo-600 p-3 text-sm font-semibold text-white disabled:opacity-60">Start interview <ArrowRight size={16}/></button>
       </section>)}
     </div>

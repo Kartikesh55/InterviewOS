@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ProblemExamples } from './ProblemExamples'
 import { catalog, checkSolution, type Problem, type Solution } from '../services/coding'
 
 const Editor = lazy(() => import('./CodeEditor'))
@@ -84,6 +85,7 @@ export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
     }
   }
   return <div className="space-y-4">
+    {problem && <ProblemExamples examples={problem.examples} />}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <select aria-label="Programming language" className={button + ' bg-zinc-900'} value={language} disabled={disabled || running}
         onChange={e => { setConsent(false); update({language: e.target.value}) }}>
@@ -112,9 +114,9 @@ export function CodingTask({ problemKey, start, draftKey, disabled, onReady }: {
       <span role="status" className="text-sm text-zinc-300">{results?.summary ?? 'Run your solution before submitting.'}</span>
     </div>
     {error && <p role="alert" className="break-words text-rose-400">{error}</p>}
-    {problem?.examples.map(([input,expected], i) => <p key={i} className="font-mono text-xs text-zinc-400">
-      solve({JSON.stringify(input)}) → {expected}
-      {results && <span className={results.examples[i] === expected ? 'text-emerald-400' : 'text-rose-400'}> · Got {results.examples[i] ?? 'invalid return value'}</span>}
+    {results && problem?.examples.map(([, expected], i) => <p key={i} className="font-mono text-xs text-zinc-400">
+      Example {i + 1} · Expected {expected} · Got {results.examples[i] ?? 'invalid return value'}{' '}
+      {results.examples[i] === expected ? <span className="text-emerald-400">Passed</span> : <span className="text-rose-400">Failed</span>}
     </p>)}
     <p className="text-xs leading-relaxed text-zinc-400">Return an integer from solve. {remote ? 'The runner adds the entry point. Do not print output.' : 'Tests run locally without type checking.'} Submit sends code to the AI interviewer for efficiency suggestions. Only tests count toward your score.</p>
   </div>
