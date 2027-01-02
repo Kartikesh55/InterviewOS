@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Square, Volume2 } from 'lucide-react'
-import { playQuestion } from '../services/playback'
+import { playQuestion, preferredVoice } from '../services/playback'
 import { createDictation, getRecognizer, type Phase } from '../services/dictation'
 
 interface Props {
@@ -18,12 +18,27 @@ export function InterviewVoice({ question, disabled, onAppend, onActive }: Props
   const [notice, setNotice] = useState('')
   const [speaking, setSpeaking] = useState(false)
   const [language, setLanguage] = useState('en-IN')
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [voiceId, setVoiceId] = useState(() => {
+    try { return localStorage.getItem('interviewos.voice') || '' } catch { return '' }
+  })
+  const [rate, setRate] = useState(0.95)
+  const selected = voices.find(v => v.voiceURI === voiceId) ?? preferredVoice(voices)
   const [seconds, setSeconds] = useState(0)
   const session = useRef<ReturnType<typeof createDictation> | null>(null)
   const utterance = useRef<SpeechSynthesisUtterance | null>(null)
   const Recognition = getRecognizer(window)
   const canRead = !!window.speechSynthesis && !!window.SpeechSynthesisUtterance
   const active = phase !== 'idle'
+
+  useEffect(() => {
+    if (!canRead) return
+    const synth = window.speechSynthesis
+    const load = () => setVoices(synth.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang)))
+    load()
+    synth.addEventListener('voiceschanged', load)
+    return () => synth.removeEventListener('voiceschanged', load)
+  }, [canRead])
 
   useEffect(() => {
     if (phase !== 'listening') return
@@ -64,7 +79,7 @@ export function InterviewVoice({ question, disabled, onAppend, onActive }: Props
     playQuestion(window, question, language, utterance, failed => {
       setSpeaking(false)
       if (failed) setNotice('Playback unavailable. Try another English voice or read the question above.')
-    })
+    }, selected, rate)
   }
 
   function dictate() {
@@ -99,12 +114,31 @@ export function InterviewVoice({ question, disabled, onAppend, onActive }: Props
         {phase === 'idle' ? 'Dictate answer' : phase === 'starting' ? 'Cancel microphone' :
           phase === 'stopping' ? 'Finishing…' : 'Stop dictation'}
       </button>}
-      {(canRead || Recognition) && <select aria-label="Speech language" className={control}
+      </div>
+    <div className="flex flex-wrap gap-3 text-xs text-zinc-400">
+      {canRead && <label className="grid min-w-0 gap-1">Interviewer voice
+        <select className={control + ' w-full max-w-72'} disabled={speaking || active || disabled}
+          value={voices.some(v => v.voiceURI === voiceId) ? voiceId : ''}
+          onChange={e => {
+            setVoiceId(e.target.value)
+            try { localStorage.setItem('interviewos.voice', e.target.value) } catch { /* Session only */ }
+          }}>
+          <option value="">Auto · {preferredVoice(voices)?.name ?? 'Browser default'}</option>
+          {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
+        </select>
+      </label>}
+      {canRead && <label className="grid gap-1">Speed
+        <select className={control} disabled={speaking || active || disabled} value={rate}
+          onChange={e => setRate(Number(e.target.value))}>
+          {[0.85, 0.95, 1, 1.1, 1.2].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+        </select>
+      </label>}
+      {Recognition && <label className="grid gap-1">Dictation language<select aria-label="Dictation language" className={control}
         disabled={active || speaking || disabled} value={language} onChange={e => setLanguage(e.target.value)}>
         <option value="en-IN">English (India)</option>
         <option value="en-US">English (US)</option>
         <option value="en-GB">English (UK)</option>
-      </select>}
+      </select></label>}
     </div>
     <div className="text-xs leading-relaxed text-zinc-400">
       {!canRead && <p>Question playback is unavailable in this browser.</p>}

@@ -418,7 +418,10 @@ Run `npm test` in frontend with Node 24 for simulated browser speech tests.
 
 ### Voice interviews
 
-In an unanswered interview question, choose English (India, US or UK).
+Choose an interviewer voice and playback speed independently of dictation
+language (English India, US or UK). Auto prefers natural voices where available.
+The browser remembers your voice selection. Technical pronunciation adjustments
+only affect playback, leaving the question and grading criteria unchanged.
 Use Read question aloud for playback, or Dictate answer for live transcription.
 Allow microphone access only when you want to dictate. Stop dictation and
 review the text before submitting. Changing tabs stops voice activity.

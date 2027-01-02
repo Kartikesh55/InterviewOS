@@ -1,4 +1,4 @@
-import { playQuestion } from '../src/services/playback.ts'
+import { playQuestion, spokenQuestion, preferredVoice } from '../src/services/playback.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDictation, getRecognizer } from '../src/services/dictation.ts'
@@ -66,7 +66,7 @@ test('reads just the question with the selected language and ignores stale event
     speechSynthesis: { speak: utterance => calls.push(utterance) },
   }
   playQuestion(browser, 'What is MVCC?', 'en-IN', current, failed => done.push(failed))
-  assert.equal(calls[0].text, 'What is MVCC?')
+  assert.equal(calls[0].text, 'What is M V C C?')
   assert.equal(calls[0].lang, 'en-IN')
   current.current = null
   calls[0].onerror()
@@ -84,4 +84,16 @@ test('playback failure releases the speech controls', () => {
   playQuestion(browser, 'Test', 'en-GB', current, failed => { error = failed })
   assert.equal(error, true)
   assert.equal(current.current, null)
+})
+
+test('speech expands technical terms without touching ordinary words', () => {
+  assert.equal(spokenQuestion('QuoteFlow AI uses LangGraph and APIs.'), 'Quote Flow ay eye uses Lang Graph and A P Is.')
+  assert.equal(spokenQuestion('Explain FastAPI and SQLite in InterviewOS.'), 'Explain Fast A P I and S Q L lite in Interview O S.')
+  assert.equal(spokenQuestion('QuoteFlow AI', 'en-US'), 'Quote Flow A.I.')
+  assert.equal(spokenQuestion('OpenAI', 'en-IN'), 'Open A.I.')
+  assert.equal(spokenQuestion('PAIR and domain'), 'PAIR and domain')
+})
+
+test('automatic selection prefers natural voices', () => {
+  assert.equal(preferredVoice([{ name: 'Default' }, { name: 'Aria Natural' }]).name, 'Aria Natural')
 })
