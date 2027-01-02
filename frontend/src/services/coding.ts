@@ -7,6 +7,7 @@ export interface Problem {
   prompt: string
   difficulty: Difficulty
   examples: [number[], number][]
+  constraints: string[]
   hiddenCount: number
   hints: string[]
 }
@@ -40,22 +41,26 @@ function execute(code: string, language: string, inputs: number[][], signal: Abo
 
 export interface Solution { text: string; outputs: (number | null)[] }
 
-export async function checkSolution(problem: Problem, code: string, language: string, signal: AbortSignal, consent: boolean) {
+export async function checkSolution(problem: Problem, code: string, language: string, signal: AbortSignal, consent: boolean, questionId: string) {
   const base = '/api/coding/' + problem.key
   const n = problem.examples.length
+  const params = { question_id: questionId }
+  let hiddenPassed: number
   let results: (number | null)[]
   if (language === 'javascript' || language === 'typescript') {
-    const hidden = (await api.get<number[][]>(base + '/inputs', { signal })).data
+    const hidden = (await api.get<number[][]>(base + '/inputs', { signal, params })).data
     results = await execute(code, language, [...problem.examples.map(([input]) => input), ...hidden], signal)
+    const { data } = await api.post(base + '/check', { outputs: results.slice(n) }, { signal, params })
+    hiddenPassed = data.passed
   } else {
     if (!consent) throw new Error('Approve remote execution before running.')
-    const { data } = await api.post(base + '/run', { code, language, allow_remote: true }, { signal, timeout: 100000 })
+    const { data } = await api.post(base + '/run', { code, language, allow_remote: true }, { signal, params, timeout: 100000 })
     if (data.error) throw new Error(data.error)
     results = data.outputs
+    hiddenPassed = data.passed
+    if (hiddenPassed === undefined) throw new Error('Restart the InterviewOS backend to load the updated test runner.')
   }
-  const outputs = results.slice(n)
-  const { data } = await api.post<{ passed: number }>(base + '/check', { outputs }, { signal })
   const examples = results.slice(0, n)
   const passed = examples.filter((v, i) => v === problem.examples[i][1]).length
-  return { examples, results, summary: passed + '/' + n + ' examples · ' + data.passed + '/' + problem.hiddenCount + ' hidden tests passed' }
+  return { examples, results, hiddenPassed, passed, summary: passed + '/' + n + ' examples · ' + hiddenPassed + '/' + problem.hiddenCount + ' hidden tests passed' }
 }

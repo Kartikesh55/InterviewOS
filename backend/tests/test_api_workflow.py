@@ -666,9 +666,14 @@ def test_coding_session_and_hidden_results(client):
         assert len(questions) == 1 and questions[0]["questionText"] == item["prompt"]
         assert questions[0]["codingKey"] == item["key"]
         assert len(client.get(base + "/inputs").json()) == item["hiddenCount"]
+        assert item["hiddenCount"] == 40
+        assert len(item["constraints"]) == 2
+        path = base + "/inputs?question_id=" + questions[0]["id"]
+        rows = client.get(path).json()
+        assert rows == client.get(path).json() and rows != client.get(base + "/inputs").json()
+        assert max(map(len, rows)) == 128
+        assert client.post(base + "/check", json={"outputs": [0]*40}).json()["passed"] < 40
     url = "/api/coding/unique-v1/check"
-    assert client.post(url, json={"outputs": [-1, 0, 1, 0, -1]}).json()["passed"] == 5
-    assert client.post(url, json={"outputs": [0] * 5}).json()["passed"] == 2
     assert client.post(url, json={"outputs": [False]}).status_code == 400
     assert client.post("/api/coding/unknown/start").status_code == 404
 
@@ -682,7 +687,8 @@ def test_code_only_score_and_advice(client, monkeypatch):
     url = base + "/questions/" + question["id"] + "/answers"
     body = {"candidateAnswer": "python\ndef solve(nums): return next((i for i,x in enumerate(nums) if nums.count(x)==1), -1)"}
     assert client.post(url, json=body).status_code == 409
-    body["testOutputs"] = [2, -1, -1, 0, 1, 0, -1]
+    rows = client.get("/api/coding/unique-v1/inputs?question_id=" + question["id"]).json()
+    body["testOutputs"] = [2, -1] + [next((i for i,x in enumerate(a) if a.count(x)==1), -1) for a in rows]
     result = client.post(url, json=body).json()
     assert result["overallScore"] == 10 and "O(n)" in result["feedback"]
     assert client.post(base + "/complete").status_code == 200
@@ -706,7 +712,7 @@ def test_remote_execution_requires_consent_and_known_language(client, monkeypatc
 
 def test_coding_grade_survives_provider_failure(client, monkeypatch):
     from app.services import code_review
-    def offline():
+    def offline(**kwargs):
         raise RuntimeError("offline")
     monkeypatch.setattr(code_review, "get_chat_model", offline)
     session = client.post("/api/coding/peak-v1/start").json()
@@ -714,7 +720,37 @@ def test_coding_grade_survives_provider_failure(client, monkeypatch):
     question = client.get(base + "/current-question").json()
     result = client.post(base + "/questions/" + question["id"] + "/answers",
                          json={"candidateAnswer": "javascript\nfunction solve(){return 0}",
-                               "testOutputs": [0]*7}).json()
-    assert result["overallScore"] == 1.43
+                               "testOutputs": [0]*42}).json()
+    assert result["overallScore"] < 5
     assert "O(1)" in result["feedback"]
     assert result["evaluationStatus"] == "COMPLETED"
+
+
+def test_generated_cases_match_independent_solutions():
+    from collections import Counter
+    from app.services.problems import PROBLEMS
+
+    for key, problem in PROBLEMS.items():
+        for nums, expected in problem.hidden("regression"):
+            assert len(nums) <= 128
+            assert all(-10000 <= x <= 10000 for x in nums)
+            if key == "unique-v1":
+                counts = Counter(nums)
+                actual = next((i for i, x in enumerate(nums) if counts[x] == 1), -1)
+            elif key == "peak-v1":
+                assert nums
+                actual = max(sum(nums[i:j]) for i in range(len(nums)) for j in range(i+1, len(nums)+1))
+            else:
+                assert all(x >= 0 for x in nums)
+                left, right = 0, len(nums) - 1
+                level = actual = 0
+                while left <= right:
+                    if nums[left] < nums[right]:
+                        h = nums[left]
+                        left += 1
+                    else:
+                        h = nums[right]
+                        right -= 1
+                    level = max(level, h)
+                    actual += level - h
+            assert actual == expected

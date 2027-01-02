@@ -238,7 +238,7 @@ def invoke_with_retry(runnable: Any, prompt: str) -> Any:
 
 
 @lru_cache
-def get_chat_model() -> BaseChatModel:
+def get_chat_model(timeout_seconds: float | None = None) -> BaseChatModel:
     settings = get_settings()
     if settings.llm_provider == "gemini":
         if (
@@ -252,7 +252,7 @@ def get_chat_model() -> BaseChatModel:
             model=settings.gemini_model,
             api_key=settings.gemini_api_key.get_secret_value(),
             temperature=0,
-            timeout=settings.gemini_timeout_seconds,
+            timeout=timeout_seconds or settings.gemini_timeout_seconds,
             max_retries=0,
         )
     if settings.llm_provider == "ollama":
@@ -265,6 +265,6 @@ def get_chat_model() -> BaseChatModel:
             ),
             num_ctx=4096,
             num_predict=1024,
-            client_kwargs={"timeout": settings.ollama_timeout_seconds},
+            client_kwargs={"timeout": timeout_seconds or settings.ollama_timeout_seconds},
         )
     raise LLMConfigurationError("LLM_PROVIDER must be either gemini or ollama.")

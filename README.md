@@ -418,9 +418,11 @@ npm run lint
 
 ### Live coding interviews
 
-Open **Coding** and pick First unique number, Best contiguous sum, or
+Open **Practice live coding** on the dashboard or **Coding** in the sidebar and pick First unique number, Best contiguous sum, or
 Trapped rainwater. Each session has a 30-minute practice target, two hints,
-and a code-only submission. Run tests after editing. The fraction of passing
+and a code-only submission. The editor shows two examples and checks 40 hidden
+cases (12 fixed and 28 generated per question). Rerunning unchanged code reuses
+the last successful run in the open editor. Run tests after editing. The fraction of passing
 cases determines the score. The AI provider sees the code and suggests
 efficiency improvements separately from grading. A reference strategy is
 shown if the provider is unavailable. Drafts survive reloads in the same tab.

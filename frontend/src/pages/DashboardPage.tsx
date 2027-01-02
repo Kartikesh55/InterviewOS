@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Layers, Clock3, CircleCheck, Plus, BriefcaseBusiness } from 'lucide-react'
+import { CodeXml, ArrowRight, Layers, Clock3, CircleCheck, Plus, BriefcaseBusiness } from 'lucide-react'
 import { StatusBadge } from '../components/common/StatusBadge'
 import { useNavigate } from 'react-router-dom'
 import { extractApiError, generateInterviewQuestions, listInterviews, type InterviewPage } from '../services/interviewApi'
@@ -62,9 +62,14 @@ export function DashboardPage({ history = false }: { history?: boolean }) {
         </svg>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{history ? 'Interview history' : 'Practice dashboard'}</h1>
         <p className="mt-2 max-w-xs text-sm leading-6 text-[#e0e1ff]">{history ? 'Resume a session or revisit your feedback.' : 'Practice for a role, explore your projects and get feedback on each answer.'}</p>
-        <Link to="/interviews/new" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#29265e] hover:bg-[#eeecff]">
+        <div className="mt-5 flex flex-wrap gap-2">
+        <Link to="/interviews/new" className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#29265e] hover:bg-[#eeecff]">
           <Plus size={17}/>New interview
         </Link>
+        {!history && <Link to="/coding" className="inline-flex items-center gap-2 rounded-lg border border-white/40 bg-black/15 px-4 py-2.5 text-sm font-bold text-white hover:bg-black/25">
+          <CodeXml size={18}/>Practice live coding
+        </Link>}
+        </div>
       </section>
       <div className="grid grid-cols-3 gap-2 sm:gap-5">
         {([

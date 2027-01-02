@@ -110,7 +110,7 @@ def submit_answer(
         key = coding_key(question.question_text)
         if key and candidate_answer is not None:
             problem = PROBLEMS[key]
-            expected = [value for _, value in problem.examples + problem.checks]
+            expected = [value for _, value in problem.examples + problem.hidden(question.id)]
             if test_outputs is None or len(test_outputs) != len(expected):
                 raise LifecycleConflict("Run all tests before submitting")
             passed = sum(a == b for a, b in zip(test_outputs, expected))

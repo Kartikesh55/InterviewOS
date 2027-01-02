@@ -20,26 +20,55 @@ def program(language: str, code: str, cases: list[list[int]]) -> str:
     if language == "ruby":
         return code + f"\n{cases}.each {{ |row| puts solve(row) }}\n"
     if language == "java":
-        calls = [f"System.out.println(solve(new int[]{values(row)}));" for row in cases]
-        return ("import java.util.*;\nclass Main {\n" + code +
-                "\npublic static void main(String[] args){\n" + "\n".join(calls) + "\n}}")
+        return ("import java.util.*;\nclass Main {\n" + code + """
+public static void main(String[] args) {
+    Scanner in = new Scanner(System.in);
+    while (in.hasNextInt()) {
+        int[] nums = new int[in.nextInt()];
+        for (int i = 0; i < nums.length; i++) nums[i] = in.nextInt();
+        System.out.println(solve(nums));
+    }
+}}""")
     if language == "cpp":
-        calls = [f"{{ vector<int> a={values(row)}; cout << solve(a) << endl; }}" for row in cases]
-        return "#include <bits/stdc++.h>\nusing namespace std;\n" + code + "\nint main(){\n" + "\n".join(calls) + "\n}"
+        return "#include <bits/stdc++.h>\nusing namespace std;\n" + code + """
+int main() {
+    int n;
+    while (cin >> n) {
+        vector<int> a(n);
+        for (int &v : a) cin >> v;
+        cout << solve(a) << endl;
+    }
+}"""
     if language == "c":
         calls = [f'{{ int a[]={values(row or [0])}; printf("%d\\n", solve(a,{len(row)})); }}' for row in cases]
         return "#include <stdio.h>\n#include <stdlib.h>\n#include <limits.h>\n" + code + "\nint main(void){\n" + "\n".join(calls) + "\n}"
     if language == "go":
-        calls = [f"fmt.Println(solve([]int{values(row)}))" for row in cases]
-        return 'package main\nimport "fmt"\n' + code + "\nfunc main(){\n" + "\n".join(calls) + "\n}"
+        return 'package main\nimport "fmt"\n' + code + """
+func main() {
+    var n int
+    for {
+        if _, err := fmt.Scan(&n); err != nil { break }
+        a := make([]int, n)
+        for i := range a { fmt.Scan(&a[i]) }
+        fmt.Println(solve(a))
+    }
+}"""
     if language == "rust":
-        calls = [f'println!("{{}}", solve(vec!{row}));' for row in cases]
-        return code + "\nfn main(){\n" + "\n".join(calls) + "\n}"
+        return code + """
+fn main() {
+    for line in std::io::stdin().lines() {
+        let row = line.unwrap();
+        let nums = row.split_whitespace().skip(1).map(|x| x.parse::<i32>().unwrap()).collect();
+        println!("{}", solve(nums));
+    }
+}"""
     raise ValueError("Unsupported language")
 
 
 def run_remote(language, code, cases):
     payload = dict(compiler=COMPILERS[language], code=program(language, code, cases), save=False)
+    if language in ("java", "cpp", "rust", "go"):
+        payload["stdin"] = "\n".join(" ".join(map(str, [len(row), *row])) for row in cases) + "\n"
     with httpx.stream("POST", "https://wandbox.org/api/compile.json", json=payload, timeout=90) as response:
         response.raise_for_status()
         body = bytearray()

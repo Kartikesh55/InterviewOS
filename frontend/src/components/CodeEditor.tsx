@@ -23,7 +23,7 @@ export default function CodeEditor(props: {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     return () => observer.disconnect()
   }, [])
-  return <Editor height="300px" language={props.language} value={props.value}
+  return <Editor height="clamp(320px, 44vh, 640px)" language={props.language} value={props.value}
     theme={theme === 'dark' ? 'vs-dark' : 'vs'} onChange={v => props.change(v ?? '')}
     options={{ readOnly: props.disabled, minimap: { enabled: false }, fontSize: 14, wordWrap: 'on',
       ariaLabel: 'Solution editor', scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 14 } }}/>

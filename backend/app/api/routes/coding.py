@@ -1,3 +1,4 @@
+from uuid import UUID
 from typing import Annotated, Literal
 
 import httpx
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/api/coding", tags=["coding"])
 def catalog():
     return [
         dict(key=key, title=p.title, difficulty=p.difficulty, prompt=p.prompt,
-             examples=p.examples, hints=p.hints, hiddenCount=len(p.checks))
+             examples=p.examples, hints=p.hints, constraints=p.constraints, hiddenCount=len(p.hidden(None)))
         for key, p in PROBLEMS.items()
     ]
 
@@ -29,8 +30,8 @@ def start(key: str, session: Annotated[Session, Depends(get_db_session)]):
 
 
 @router.get("/{key}/inputs")
-def inputs(key: str):
-    return [values for values, _ in problem_for(key).checks]
+def inputs(key: str, question_id: UUID | None = None):
+    return [values for values, _ in problem_for(key).hidden(question_id)]
 
 
 class Results(BaseModel):
@@ -38,8 +39,8 @@ class Results(BaseModel):
 
 
 @router.post("/{key}/check")
-def check(key: str, request: Results):
-    checks = problem_for(key).checks
+def check(key: str, request: Results, question_id: UUID | None = None):
+    checks = problem_for(key).hidden(question_id)
     return {"passed": sum(value == expected for value, (_, expected)
                           in zip(request.outputs, checks)) if len(request.outputs) == len(checks) else 0}
 
@@ -51,10 +52,15 @@ class RunRequest(BaseModel):
 
 
 @router.post("/{key}/run")
-def run(key: str, request: RunRequest):
+def run(key: str, request: RunRequest, question_id: UUID | None = None):
     problem = problem_for(key)
-    cases = [row for row, _ in problem.examples + problem.checks]
+    checks = problem.hidden(question_id)
+    cases = [row for row, _ in problem.examples + checks]
     try:
-        return run_remote(request.language, request.code, cases)
+        result = run_remote(request.language, request.code, cases)
+        if "outputs" in result:
+            outputs = result["outputs"][len(problem.examples):]
+            result["passed"] = sum(v == expected for v, (_, expected) in zip(outputs, checks))
+        return result
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return {"error": "Wandbox is unavailable. Retry later or use local JavaScript or TypeScript."}

@@ -18,3 +18,10 @@ test('syntax errors and infinite loops do not prevent a fresh run', async () => 
   await assert.rejects(runCases('function solve(){while(true){}}', 'javascript', [[]]), /interrupt/i)
   assert.deepEqual(await runCases('function solve(){return -1}', 'javascript', [[]]), [-1])
 })
+
+test('both local languages run a full 42-case batch', async () => {
+  const rows = Array.from({ length: 42 }, (_, n) => Array(n === 41 ? 128 : n).fill(-10000))
+  for (const lang of ['javascript', 'typescript']) {
+    assert.deepEqual(await runCases('function solve(a){return a.length}', lang, rows), rows.map(a => a.length))
+  }
+})

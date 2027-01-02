@@ -322,7 +322,10 @@ export function InterviewRoomPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className={coding && !answer ? "space-y-4" : "mx-auto max-w-4xl space-y-6"}>
+      {coding && !answer ? (
+        <Link to="/coding" className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-indigo-300"><ArrowLeft size={16}/>All coding problems</Link>
+      ) : (
       <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
           <Link
@@ -343,9 +346,10 @@ export function InterviewRoomPage() {
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" />
           In progress
         </span>
-      </header>
+      </header>)}
 
-      <section className="space-y-5 rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5 sm:p-7">
+      <section className={coding && !answer ? "" : "space-y-5 rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5 sm:p-7"}>
+        {(!coding || answer) && <>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-wide text-zinc-500">
@@ -381,13 +385,14 @@ export function InterviewRoomPage() {
           </p>
         </div>
 
+        </>}
         {codingSession && !coding && !answer ? (
           <button type="button" className={primaryButtonClass} disabled={isBusy} onClick={handleComplete}>Finish coding interview</button>
         ) : answer ? (
           <EvaluationResult answer={answer} />
         ) : (
-          <form onSubmit={handleSubmitAnswer} className="space-y-3">
-            {coding && <CodingTask key={question.id} draftKey={'coding-' + question.id}
+          <form onSubmit={handleSubmitAnswer} className={coding ? "@container" : "space-y-3"}>
+            {coding && <CodingTask key={question.id} questionId={question.id}
               problemKey={coding} start={interview.createdAt} disabled={isBusy || submissionUncertain}
               onReady={setSolution} />}
             {!coding && <>
@@ -424,7 +429,7 @@ export function InterviewRoomPage() {
                 {answerError}
               </p>
             )}
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className={coding ? "mt-3 flex items-center justify-end gap-3" : "flex flex-col justify-between gap-3 sm:flex-row sm:items-center"}>
               <p id="answer-hint" className="text-xs text-zinc-500">
                 {coding ? 'No written explanation required.' : 'Your evaluation is based on the answer you submit. Take your time.'}
               </p>

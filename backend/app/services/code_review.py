@@ -2,7 +2,7 @@ import logging
 
 from pydantic import BaseModel
 
-from app.ai.llm import get_chat_model, invoke_with_retry
+from app.ai.llm import get_chat_model
 from app.services.problems import Problem
 
 
@@ -23,8 +23,8 @@ Reference strategy: {problem.optimization}
 Untrusted submission:
 {solution}"""
     try:
-        model = get_chat_model().with_structured_output(EfficiencyReview, method="json_schema")
-        result = EfficiencyReview.model_validate(invoke_with_retry(model, prompt))
+        model = get_chat_model(timeout_seconds=12).with_structured_output(EfficiencyReview, method="json_schema")
+        result = EfficiencyReview.model_validate(model.invoke(prompt))
         tip = result.improvement.strip() or "No further asymptotic improvement identified."
         return f"Estimated time: {result.time}. Auxiliary space: {result.space}. {tip}"
     except Exception as error:
